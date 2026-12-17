@@ -192,6 +192,7 @@ class MainActivity : AppCompatActivity() {
         }
         applyProjectMode()
         imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
+        scraper.blockedAreas = project.blockedAreas.map { it.selector }
         if (project.id != previousId) openProjectSite()
     }
 
@@ -491,6 +492,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pick_parent).setOnClickListener {
             webView.evaluateJavascript("window.__bsPick && __bsPick.parent()", null)
         }
+        findViewById<Button>(R.id.pick_block_area).setOnClickListener {
+            val p = picked ?: return@setOnClickListener
+            val selector = p.optString("selector").takeIf { it.isNotBlank() } ?: return@setOnClickListener
+            val text = p.optString("text").take(40)
+            val label = "<${p.optString("tag")}>" + (if (text.isNotBlank()) " “$text”" else "") + " · ${android.net.Uri.parse(webView.url ?: "").host.orEmpty()}"
+            ProjectStore.blockArea(this, project.id, BlockedArea(selector, label))
+            reloadProject()
+            val inside = p.optJSONArray("imagesInside")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+            val removed = imageAdapter.removeSrcs(inside)
+            findViewById<TextView>(R.id.pick_info).text =
+                "Area blocked in ${project.name}. Its images won't be loaded" + if (removed > 0) " ($removed removed from the list)." else "."
+            findViewById<Button>(R.id.pick_block_area).isEnabled = false
+        }
         findViewById<Button>(R.id.pick_copy).setOnClickListener {
             val text = picked?.optString("text").orEmpty()
             if (text.isNotBlank()) {
@@ -531,7 +545,7 @@ class MainActivity : AppCompatActivity() {
             if (panel == Panel.FULL) setPanel(Panel.NORMAL)
             if (!projectMode && !pageVisible) setPageVisible(true)
             findViewById<TextView>(R.id.pick_info).text = "Tap something on the page to select it."
-            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_copy)
+            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_block_area, R.id.pick_copy)
                 .forEach { findViewById<Button>(it).isEnabled = false }
             webView.evaluateJavascript(pickScript, null)
         } else {
@@ -558,6 +572,7 @@ class MainActivity : AppCompatActivity() {
             this.text = if (count > 1) "Similar ($count)" else "Similar"
         }
         findViewById<Button>(R.id.pick_copy).isEnabled = text.isNotBlank()
+        findViewById<Button>(R.id.pick_block_area).isEnabled = json.optString("selector").isNotBlank()
     }
 
     private fun setUpH6Buttons() {

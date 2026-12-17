@@ -97,6 +97,16 @@ class ImageAdapter(
         refresh()
     }
 
+    /** Takes these images off the list (used when an area is blocked). Returns how many were listed. */
+    fun removeSrcs(srcs: Collection<String>): Int {
+        val gone = srcs.toSet()
+        val n = pageOrder.count { it.src in gone }
+        selectedSrcs -= gone
+        pageOrder = pageOrder.filterNot { it.src in gone }
+        refresh()
+        return n
+    }
+
     /** Takes the ticked images off the list (not permanent, unlike Block). */
     fun removeSelected() {
         val gone = selected.map { it.src }.toSet()

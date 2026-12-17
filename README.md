@@ -53,6 +53,7 @@ The pointer button left of the gear turns on pick mode. Tap anything on the page
 - **Bigger**: select the surrounding element instead
 - **Add image**: add the picked image to the Images tab (it finds images under overlays too)
 - **Similar (N)**: find every element like this one on the page; their images are added to the Images tab, and the matches appear in the Selector tab
+- **Block area**: never load images from this part of the site into the Images tab. Saved in the project; unblock it under Edit project › Blocked areas › Manage
 - **Copy text**
 - **Done** (or Back) leaves pick mode
 

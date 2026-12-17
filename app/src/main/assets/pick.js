@@ -69,7 +69,9 @@
       similarCount: count,
       text: clean(el.innerText || el.textContent).slice(0, 500),
       href: link ? link.href : '',
-      image: imageOf(el)
+      image: imageOf(el),
+      imagesInside: Array.prototype.slice.call(el.tagName === 'IMG' ? [el] : el.querySelectorAll('img'), 0, 500)
+        .map(function (i) { return abs(i.currentSrc || i.src || i.getAttribute('data-src')); })
     }));
   }
 

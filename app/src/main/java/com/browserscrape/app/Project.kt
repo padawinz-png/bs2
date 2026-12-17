@@ -9,11 +9,15 @@ import java.util.UUID
  * Per-site settings. Stored as JSON so new fields can be added later without losing old projects:
  * unknown keys are ignored and missing keys fall back to defaults.
  */
+/** A part of a site whose images are never loaded into the Images tab, picked with the pick tool. */
+data class BlockedArea(val selector: String, val label: String)
+
 data class Project(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val baseUrl: String = "",
     val blockedImages: Set<String> = emptySet(),
+    val blockedAreas: List<BlockedArea> = emptyList(),
     val minBytes: Long = 0,
     val minPixels: Long = 0,
     /** What the user typed for the resolution minimum, e.g. "800x600", shown back in the editor. */
@@ -27,6 +31,9 @@ data class Project(
         .put("name", name)
         .put("baseUrl", baseUrl)
         .put("blockedImages", JSONArray(blockedImages.toList()))
+        .put("blockedAreas", JSONArray().apply {
+            blockedAreas.forEach { put(JSONObject().put("selector", it.selector).put("label", it.label)) }
+        })
         .put("minBytes", minBytes)
         .put("minPixels", minPixels)
         .put("minResolutionText", minResolutionText)
@@ -45,6 +52,10 @@ data class Project(
             name = o.optString("name").ifEmpty { "Project" },
             baseUrl = o.optString("baseUrl"),
             blockedImages = o.optJSONArray("blockedImages")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+            blockedAreas = o.optJSONArray("blockedAreas")?.let { a ->
+                (0 until a.length()).map { a.getJSONObject(it) }.map { BlockedArea(it.optString("selector"), it.optString("label")) }
+                    .filter { it.selector.isNotBlank() }
+            } ?: emptyList(),
             minBytes = o.optLong("minBytes"),
             minPixels = o.optLong("minPixels"),
             minResolutionText = o.optString("minResolutionText"),
@@ -111,6 +122,9 @@ object ProjectStore {
     }
 
     fun block(c: Context, id: String, src: String) = get(c, id)?.let { save(c, it.copy(blockedImages = it.blockedImages + src)) }
+    fun blockArea(c: Context, id: String, area: BlockedArea) = get(c, id)?.let { p ->
+        if (p.blockedAreas.none { it.selector == area.selector }) save(c, p.copy(blockedAreas = p.blockedAreas + area))
+    }
     fun unblock(c: Context, id: String, srcs: Collection<String>) = get(c, id)?.let { save(c, it.copy(blockedImages = it.blockedImages - srcs.toSet())) }
 
     private fun saveAll(c: Context, list: List<Project>) {

@@ -1,9 +1,18 @@
 // Runs inside the loaded page and returns a plain object (serialized to JSON by WebView).
-// The selector placeholder at the bottom is replaced with a JSON string literal or null.
-(function (selector) {
+// The two placeholders at the bottom are replaced: the CSS selector (a JSON string or null), and the
+// project's blocked areas (a JSON array of selectors whose images are left out).
+(function (selector, blockedAreas) {
   var MAX_ITEMS = 2000, MAX_TEXT = 200000;
   function clean(s) { return (s || '').replace(/\s+/g, ' ').trim(); }
   function abs(u) { try { return new URL(u, location.href).href; } catch (e) { return u || ''; } }
+  var blockedEls = [];
+  (blockedAreas || []).forEach(function (s) {
+    try { document.querySelectorAll(s).forEach(function (el) { blockedEls.push(el); }); } catch (e) {}
+  });
+  function inBlockedArea(el) {
+    for (var i = 0; i < blockedEls.length; i++) if (blockedEls[i].contains(el)) return true;
+    return false;
+  }
 
   var meta = {};
   document.querySelectorAll('meta[name], meta[property]').forEach(function (m) {
@@ -29,7 +38,7 @@
   var images = [], seenImgs = {};
   document.querySelectorAll('img').forEach(function (img) {
     var src = img.currentSrc || img.src || img.getAttribute('data-src') || '';
-    if (!src || src.indexOf('data:') === 0 || seenImgs[src] || images.length >= MAX_ITEMS) return;
+    if (!src || src.indexOf('data:') === 0 || seenImgs[src] || images.length >= MAX_ITEMS || inBlockedArea(img)) return;
     seenImgs[src] = 1;
     images.push({ src: abs(src), alt: clean(img.alt), width: img.naturalWidth || 0, height: img.naturalHeight || 0 });
   });
@@ -62,6 +71,7 @@
         if (selected.length >= MAX_ITEMS) return;
         var link = el.closest('a[href]') || el.querySelector('a[href]');
         var img = el.tagName === 'IMG' ? el : el.querySelector('img');
+        if (img && inBlockedArea(img)) img = null;
         selected.push({
           text: clean(el.innerText || el.textContent),
           href: link ? link.href : '',
@@ -89,4 +99,4 @@
     text: text.length > MAX_TEXT ? text.slice(0, MAX_TEXT) : text,
     textTruncated: text.length > MAX_TEXT
   };
-})(__SELECTOR__);
+})(__SELECTOR__, __BLOCKED_AREAS__);

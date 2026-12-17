@@ -26,6 +26,7 @@ class ProjectActivity : AppCompatActivity() {
     private lateinit var minRes: TextInputEditText
     private lateinit var minResLayout: TextInputLayout
     private lateinit var blockedCount: TextView
+    private lateinit var blockedAreasCount: TextView
     private lateinit var folder: TextView
     private var deleted = false
 
@@ -59,6 +60,7 @@ class ProjectActivity : AppCompatActivity() {
         minRes = findViewById(R.id.min_res)
         minResLayout = findViewById(R.id.min_res_layout)
         blockedCount = findViewById(R.id.blocked_count)
+        blockedAreasCount = findViewById(R.id.blocked_areas_count)
         folder = findViewById(R.id.folder)
 
         name.setText(project.name)
@@ -69,6 +71,7 @@ class ProjectActivity : AppCompatActivity() {
         showFolder()
 
         findViewById<Button>(R.id.btn_manage_blocked).setOnClickListener { manageBlocked() }
+        findViewById<Button>(R.id.btn_manage_areas).setOnClickListener { manageAreas() }
         findViewById<Button>(R.id.btn_choose_folder).setOnClickListener { pickFolder.launch(null) }
         findViewById<Button>(R.id.btn_default_folder).setOnClickListener {
             project = project.copy(downloadFolderUri = null, downloadFolderLabel = null)
@@ -90,6 +93,27 @@ class ProjectActivity : AppCompatActivity() {
     private fun showBlocked() {
         val n = project.blockedImages.size
         blockedCount.text = if (n == 0) "No blocked images" else "$n blocked image${if (n == 1) "" else "s"}"
+        val a = project.blockedAreas.size
+        blockedAreasCount.text = if (a == 0) "No blocked areas (block one with the pick tool)" else "$a blocked area${if (a == 1) "" else "s"}"
+    }
+
+    private fun manageAreas() {
+        val areas = project.blockedAreas
+        if (areas.isEmpty()) {
+            Toast.makeText(this, "Pick an element on the page and tap Block area", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val checked = BooleanArray(areas.size)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Tick areas to unblock")
+            .setMultiChoiceItems(areas.map { it.label.ifBlank { it.selector } }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+            .setNeutralButton("Unblock all") { _, _ -> project = project.copy(blockedAreas = emptyList()); showBlocked() }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unblock") { _, _ ->
+                project = project.copy(blockedAreas = areas.filterIndexed { i, _ -> !checked[i] })
+                showBlocked()
+            }
+            .show()
     }
 
     private fun showFolder() {
