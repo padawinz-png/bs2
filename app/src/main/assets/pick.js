@@ -70,6 +70,9 @@
       text: clean(el.innerText || el.textContent).slice(0, 500),
       href: link ? link.href : '',
       image: imageOf(el),
+      attributes: Array.prototype.reduce.call(el.attributes, function (o, a) { o[a.name] = a.value.slice(0, 1000); return o; }, {}),
+      size: Math.round(el.getBoundingClientRect().width) + ' × ' + Math.round(el.getBoundingClientRect().height),
+      children: el.children.length,
       imagesInside: Array.prototype.slice.call(el.tagName === 'IMG' ? [el] : el.querySelectorAll('img'), 0, 500)
         .map(function (i) { return abs(i.currentSrc || i.src || i.getAttribute('data-src')); })
     }));

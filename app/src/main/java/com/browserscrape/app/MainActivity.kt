@@ -492,6 +492,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pick_parent).setOnClickListener {
             webView.evaluateJavascript("window.__bsPick && __bsPick.parent()", null)
         }
+        findViewById<Button>(R.id.pick_check).setOnClickListener { picked?.let(::showElementDetails) }
         findViewById<Button>(R.id.pick_block_area).setOnClickListener {
             val p = picked ?: return@setOnClickListener
             val selector = p.optString("selector").takeIf { it.isNotBlank() } ?: return@setOnClickListener
@@ -545,7 +546,7 @@ class MainActivity : AppCompatActivity() {
             if (panel == Panel.FULL) setPanel(Panel.NORMAL)
             if (!projectMode && !pageVisible) setPageVisible(true)
             findViewById<TextView>(R.id.pick_info).text = "Tap something on the page to select it."
-            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_block_area, R.id.pick_copy)
+            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_check, R.id.pick_block_area, R.id.pick_copy)
                 .forEach { findViewById<Button>(it).isEnabled = false }
             webView.evaluateJavascript(pickScript, null)
         } else {
@@ -573,6 +574,42 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.pick_copy).isEnabled = text.isNotBlank()
         findViewById<Button>(R.id.pick_block_area).isEnabled = json.optString("selector").isNotBlank()
+        findViewById<Button>(R.id.pick_check).isEnabled = true
+    }
+
+    /** "Check": every attribute of the picked element (name, id, class, href, data-…), plus where it is. */
+    private fun showElementDetails(p: JSONObject) {
+        val details = buildString {
+            appendLine("Element: <${p.optString("tag")}>")
+            appendLine("Size on screen: ${p.optString("size")} px · ${p.optInt("children")} child elements")
+            appendLine()
+            val attrs = p.optJSONObject("attributes")
+            if (attrs == null || attrs.length() == 0) appendLine("No attributes")
+            else {
+                appendLine("Attributes")
+                attrs.keys().forEach { k -> appendLine("• $k = ${attrs.optString(k)}") }
+            }
+            p.optString("href").takeIf { it.isNotBlank() }?.let { appendLine().appendLine("Link: $it") }
+            p.optJSONObject("image")?.let { img ->
+                appendLine().appendLine("Image: ${img.optString("src")}")
+                if (img.optInt("w") > 0) appendLine("Image size: ${img.optInt("w")} × ${img.optInt("h")}")
+            }
+            appendLine().appendLine("Selector: ${p.optString("selector")}")
+            appendLine("Similar elements: ${p.optString("similar")} (${p.optInt("similarCount")} on the page)")
+            p.optString("text").takeIf { it.isNotBlank() }?.let { appendLine().appendLine("Text: $it") }
+        }.trim()
+        val view = TextView(this).apply {
+            text = details
+            setTextIsSelectable(true)
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Element details")
+            .setView(android.widget.ScrollView(this).apply { addView(view) })
+            .setNeutralButton("Copy") { _, _ -> Exporter.copy(this, "Element details", details) }
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun setUpH6Buttons() {
