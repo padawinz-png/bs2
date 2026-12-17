@@ -24,6 +24,7 @@ class ProjectActivity : AppCompatActivity() {
     private lateinit var baseUrl: TextInputEditText
     private lateinit var minKb: TextInputEditText
     private lateinit var minRes: TextInputEditText
+    private lateinit var filterWords: TextInputEditText
     private lateinit var minResLayout: TextInputLayout
     private lateinit var blockedCount: TextView
     private lateinit var blockedAreasCount: TextView
@@ -58,6 +59,7 @@ class ProjectActivity : AppCompatActivity() {
         baseUrl = findViewById(R.id.base_url)
         minKb = findViewById(R.id.min_kb)
         minRes = findViewById(R.id.min_res)
+        filterWords = findViewById(R.id.filter_words)
         minResLayout = findViewById(R.id.min_res_layout)
         blockedCount = findViewById(R.id.blocked_count)
         blockedAreasCount = findViewById(R.id.blocked_areas_count)
@@ -67,6 +69,7 @@ class ProjectActivity : AppCompatActivity() {
         baseUrl.setText(project.baseUrl)
         if (project.minBytes > 0) minKb.setText((project.minBytes / 1024).toString())
         minRes.setText(project.minResolutionText)
+        filterWords.setText(project.filterWords.joinToString(", "))
         showBlocked()
         showFolder()
 
@@ -152,6 +155,7 @@ class ProjectActivity : AppCompatActivity() {
             name = name.text.toString().trim().ifEmpty { project.name },
             baseUrl = url,
             minBytes = (minKb.text.toString().trim().toLongOrNull() ?: 0) * 1024,
+            filterWords = Project.parseWords(filterWords.text.toString()),
             minPixels = pixels ?: project.minPixels,
             minResolutionText = if (pixels != null) minRes.text.toString().trim() else project.minResolutionText,
         )

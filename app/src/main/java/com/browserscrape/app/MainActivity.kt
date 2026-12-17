@@ -193,6 +193,7 @@ class MainActivity : AppCompatActivity() {
         applyProjectMode()
         imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
         scraper.blockedAreas = project.blockedAreas.map { it.selector }
+        scraper.filterWords = project.filterWords
         if (project.id != previousId) openProjectSite()
     }
 

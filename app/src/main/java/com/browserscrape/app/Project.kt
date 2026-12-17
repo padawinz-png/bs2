@@ -18,6 +18,8 @@ data class Project(
     val baseUrl: String = "",
     val blockedImages: Set<String> = emptySet(),
     val blockedAreas: List<BlockedArea> = emptyList(),
+    /** Words matched against tag, id, class and name of an image's surrounding elements. */
+    val filterWords: List<String> = emptyList(),
     val minBytes: Long = 0,
     val minPixels: Long = 0,
     /** What the user typed for the resolution minimum, e.g. "800x600", shown back in the editor. */
@@ -31,6 +33,7 @@ data class Project(
         .put("name", name)
         .put("baseUrl", baseUrl)
         .put("blockedImages", JSONArray(blockedImages.toList()))
+        .put("filterWords", JSONArray(filterWords))
         .put("blockedAreas", JSONArray().apply {
             blockedAreas.forEach { put(JSONObject().put("selector", it.selector).put("label", it.label)) }
         })
@@ -56,12 +59,17 @@ data class Project(
                 (0 until a.length()).map { a.getJSONObject(it) }.map { BlockedArea(it.optString("selector"), it.optString("label")) }
                     .filter { it.selector.isNotBlank() }
             } ?: emptyList(),
+            filterWords = o.optJSONArray("filterWords")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             minBytes = o.optLong("minBytes"),
             minPixels = o.optLong("minPixels"),
             minResolutionText = o.optString("minResolutionText"),
             downloadFolderUri = o.optString("downloadFolderUri").takeIf { it.isNotEmpty() && it != "null" },
             downloadFolderLabel = o.optString("downloadFolderLabel").takeIf { it.isNotEmpty() && it != "null" },
         )
+
+        /** Splits "sidebar, ad*\nfooter" into words. */
+        fun parseWords(text: String): List<String> =
+            text.split(',', '\n', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
         /** Parses "800x600", "800×600", "800 x 600" or a plain pixel count. Returns null if unreadable, 0 if empty. */
         fun parsePixels(text: String): Long? {

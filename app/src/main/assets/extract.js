@@ -1,7 +1,8 @@
 // Runs inside the loaded page and returns a plain object (serialized to JSON by WebView).
 // The two placeholders at the bottom are replaced: the CSS selector (a JSON string or null), and the
-// project's blocked areas (a JSON array of selectors whose images are left out).
-(function (selector, blockedAreas) {
+// project's blocked areas (a JSON array of selectors whose images are left out), and the project's filter
+// words (images inside an element whose tag, id, class or name matches one are left out).
+(function (selector, blockedAreas, filterWords) {
   var MAX_ITEMS = 2000, MAX_TEXT = 200000;
   function clean(s) { return (s || '').replace(/\s+/g, ' ').trim(); }
   function abs(u) { try { return new URL(u, location.href).href; } catch (e) { return u || ''; } }
@@ -9,9 +10,36 @@
   (blockedAreas || []).forEach(function (s) {
     try { document.querySelectorAll(s).forEach(function (el) { blockedEls.push(el); }); } catch (e) {}
   });
+  // Filter words: "sidebar" matches a whole name or a whole part of one (main-sidebar, sidebar_left);
+  // a * matches anything, so "ad*" also catches "ads" and "advert", "*banner*" anything containing banner.
+  var wordTests = (filterWords || []).map(function (w) {
+    w = String(w).trim().toLowerCase();
+    if (!w) return null;
+    var re = new RegExp('^' + w.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+    return function (s) { return re.test(s); };
+  }).filter(Boolean);
+  function namesOf(el) {
+    var cls = typeof el.className === 'string' ? el.className : (el.getAttribute && el.getAttribute('class')) || '';
+    var vals = [el.tagName.toLowerCase(), el.id || '', el.getAttribute('name') || ''].concat(cls.split(/\s+/));
+    var out = [];
+    vals.forEach(function (v) {
+      v = v.toLowerCase(); if (!v) return;
+      out.push(v);
+      v.split(/[^a-z0-9]+/).forEach(function (t) { if (t && t !== v) out.push(t); });
+    });
+    return out;
+  }
+  function matchesWords(el) {
+    if (!wordTests.length) return false;
+    for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+      var names = namesOf(e);
+      for (var i = 0; i < wordTests.length; i++) for (var j = 0; j < names.length; j++) if (wordTests[i](names[j])) return true;
+    }
+    return false;
+  }
   function inBlockedArea(el) {
     for (var i = 0; i < blockedEls.length; i++) if (blockedEls[i].contains(el)) return true;
-    return false;
+    return matchesWords(el);
   }
 
   var meta = {};
@@ -99,4 +127,4 @@
     text: text.length > MAX_TEXT ? text.slice(0, MAX_TEXT) : text,
     textTruncated: text.length > MAX_TEXT
   };
-})(__SELECTOR__, __BLOCKED_AREAS__);
+})(__SELECTOR__, __BLOCKED_AREAS__, __FILTER_WORDS__);

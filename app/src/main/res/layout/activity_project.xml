@@ -84,6 +84,26 @@
                 android:text="Resolution counts total pixels (width × height), so 800x600 also lets through 1200x400."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="Filter words, e.g. sidebar, footer, ad*">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/filter_words"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textMultiLine|textNoSuggestions"
+                    android:minLines="2" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Separate with commas. Images inside any element (div, section…) whose tag, id, class or name matches a word are not loaded into the Images tab. They still show on the page. A word matches a whole name or a part between dashes or underscores (sidebar matches main-sidebar). Use * for anything: ad* also matches ads and advert."
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
