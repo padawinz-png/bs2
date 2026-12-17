@@ -384,13 +384,6 @@ class MainActivity : AppCompatActivity() {
     private fun blockImage(img: ImageAdapter.Image) {
         ProjectStore.block(this, project.id, img.src)
         reloadProject()
-        com.google.android.material.snackbar.Snackbar
-            .make(imageList, "Image blocked in ${project.name}", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
-            .setAction("Undo") {
-                ProjectStore.unblock(this, project.id, listOf(img.src))
-                reloadProject()
-            }
-            .show()
     }
 
     private fun setUpH6Buttons() {
