@@ -7,9 +7,10 @@ NOTES="${1:-}"
 VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 ./gradlew assembleFullDebug assembleLiteDebug -q
 OUT=$(mktemp -d)
-cp app/build/outputs/apk/full/debug/app-full-debug.apk "$OUT/BrowserScrape-full.apk"
-cp app/build/outputs/apk/lite/debug/app-lite-debug.apk "$OUT/BrowserScrape-lite.apk"
-python3 -c 'import json,sys; print(json.dumps({"version": sys.argv[1], "notes": sys.argv[2], "full": "BrowserScrape-full.apk", "lite": "BrowserScrape-lite.apk"}, indent=2))' "$VERSION" "$NOTES" > "$OUT/update.json"
+# Versioned file names, so GitHub's few-minute file cache can never pair new update info with an old APK.
+cp app/build/outputs/apk/full/debug/app-full-debug.apk "$OUT/BrowserScrape-full-$VERSION.apk"
+cp app/build/outputs/apk/lite/debug/app-lite-debug.apk "$OUT/BrowserScrape-lite-$VERSION.apk"
+python3 -c 'import json,sys; v=sys.argv[1]; print(json.dumps({"version": v, "notes": sys.argv[2], "full": f"BrowserScrape-full-{v}.apk", "lite": f"BrowserScrape-lite-{v}.apk"}, indent=2))' "$VERSION" "$NOTES" > "$OUT/update.json"
 cd "$OUT"
 git init -q -b updates
 git add .
