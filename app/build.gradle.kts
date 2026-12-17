@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Updates only install over the old app if every build is signed with the same key.
+// Point signing.storeFile in local.properties at the project's keystore (kept out of git).
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val sharedKeystore: File? = localProps.getProperty("signing.storeFile")?.let { File(it) }?.takeIf { it.exists() }
 
 android {
     namespace = "com.browserscrape.app"
@@ -11,11 +21,24 @@ android {
         applicationId = "com.browserscrape.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
+        // Public GitHub repo whose Releases hold the update APKs (BrowserScrape-full.apk / BrowserScrape-lite.apk).
+        buildConfigField("String", "UPDATE_REPO", "\"padawinz-png/BS\"")
     }
 
     buildFeatures { buildConfig = true }
+
+    signingConfigs {
+        getByName("debug") {
+            if (sharedKeystore != null) {
+                storeFile = sharedKeystore
+                storePassword = localProps.getProperty("signing.storePassword", "android")
+                keyAlias = localProps.getProperty("signing.keyAlias", "androiddebugkey")
+                keyPassword = localProps.getProperty("signing.keyPassword", "android")
+            }
+        }
+    }
 
     // "full" includes Chrome tracking (accessibility service + Quick Settings tile).
     // "lite" is share-only and has no accessibility service, which Play Protect is less likely to block.
@@ -50,4 +73,5 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.preference:preference-ktx:1.2.1")
 }

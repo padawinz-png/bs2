@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory app:title="Features" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="show_selector"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="CSS selector field"
+            app:summary="Show the field for pulling specific elements" />
+        <SwitchPreferenceCompat
+            app:key="h6_enabled"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="H6 title collector"
+            app:summary="Collect H6, Export H6 and Clear buttons, and the H6 list tab" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:key="tabs_category" app:title="Tabs to show" app:iconSpaceReserved="false" />
+
+    <PreferenceCategory app:key="chrome_category" app:title="Chrome tracking" app:iconSpaceReserved="false">
+        <Preference
+            app:key="chrome_tracking"
+            app:iconSpaceReserved="false"
+            app:title="Chrome page tracker" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Updates" app:iconSpaceReserved="false">
+        <Preference
+            app:key="check_updates"
+            app:iconSpaceReserved="false"
+            app:title="Check for updates" />
+        <SwitchPreferenceCompat
+            app:key="auto_check_updates"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="Check automatically"
+            app:summary="Look for a new version when the app opens (at most once a day)" />
+    </PreferenceCategory>
+</PreferenceScreen>

@@ -34,9 +34,23 @@ Shows each image on the page as a thumbnail, with its real resolution (read from
 
 Build with `./gradlew assembleFullDebug` or `./gradlew assembleLiteDebug`.
 
+## Settings
+
+The gear next to the URL field opens Settings:
+- turn the CSS selector field and the H6 collector on or off
+- tick which tabs appear in the tab bar
+- (full edition) turn Chrome tracking on
+- check for updates, or let the app check automatically once a day
+
+## Updates
+
+The app updates itself from this repo's GitHub Releases. Each release is tagged `vX.Y.Z` and carries `BrowserScrape-full.apk` and `BrowserScrape-lite.apk`; the app downloads the one matching its edition and hands it to Android's installer, which asks you to confirm. The repo must be public for this to work, since the app can't sign in to GitHub.
+
+Every build must be signed with the same key or Android refuses the update. Set `signing.storeFile` (and optionally `signing.storePassword`, `signing.keyAlias`, `signing.keyPassword`) in `local.properties`; the keystore is never committed.
+
 ## Export
 
-⋮ menu: **Share as JSON** (everything), **Share as CSV** (links, images, selector matches, one file per table), **Copy this tab**.
+**Export** button: **Share as JSON** (everything), **Share as CSV** (links, images, selector matches, one file per table), **Copy this tab**.
 
 ## Build
 
