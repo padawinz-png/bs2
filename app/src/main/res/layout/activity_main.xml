@@ -225,6 +225,14 @@
                     android:enabled="false"
                     android:text="Similar" />
                 <Button
+                    android:id="@+id/pick_folder"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:enabled="false"
+                    android:text="Folder name" />
+                <Button
                     android:id="@+id/pick_check"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"

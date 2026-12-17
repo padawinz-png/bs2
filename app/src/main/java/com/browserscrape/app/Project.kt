@@ -20,6 +20,10 @@ data class Project(
     val blockedAreas: List<BlockedArea> = emptyList(),
     /** Words matched against tag, id, class and name of an image's surrounding elements. */
     val filterWords: List<String> = emptyList(),
+    /** Class names saved with the pick tool's "Folder name" button, e.g. "post-title text-lg". */
+    val folderNameClasses: List<String> = emptyList(),
+    /** Which of those sets the folder name automatically on each load, or null for none. */
+    val folderNameClass: String? = null,
     val minBytes: Long = 0,
     val minPixels: Long = 0,
     /** What the user typed for the resolution minimum, e.g. "800x600", shown back in the editor. */
@@ -34,6 +38,8 @@ data class Project(
         .put("baseUrl", baseUrl)
         .put("blockedImages", JSONArray(blockedImages.toList()))
         .put("filterWords", JSONArray(filterWords))
+        .put("folderNameClasses", JSONArray(folderNameClasses))
+        .put("folderNameClass", folderNameClass ?: JSONObject.NULL)
         .put("blockedAreas", JSONArray().apply {
             blockedAreas.forEach { put(JSONObject().put("selector", it.selector).put("label", it.label)) }
         })
@@ -59,6 +65,8 @@ data class Project(
                 (0 until a.length()).map { a.getJSONObject(it) }.map { BlockedArea(it.optString("selector"), it.optString("label")) }
                     .filter { it.selector.isNotBlank() }
             } ?: emptyList(),
+            folderNameClasses = o.optJSONArray("folderNameClasses")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            folderNameClass = o.optString("folderNameClass").takeIf { it.isNotEmpty() && it != "null" },
             filterWords = o.optJSONArray("filterWords")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             minBytes = o.optLong("minBytes"),
             minPixels = o.optLong("minPixels"),
@@ -66,6 +74,10 @@ data class Project(
             downloadFolderUri = o.optString("downloadFolderUri").takeIf { it.isNotEmpty() && it != "null" },
             downloadFolderLabel = o.optString("downloadFolderLabel").takeIf { it.isNotEmpty() && it != "null" },
         )
+
+        /** Makes text safe to use as a folder name. */
+        fun safeFolder(name: String): String =
+            name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ").trim().take(80).trim('.', ' ')
 
         /** Splits "sidebar, ad*\nfooter" into words. */
         fun parseWords(text: String): List<String> =
@@ -144,6 +156,12 @@ object ProjectStore {
             if (entry !in project.filterWords) save(c, project.copy(filterWords = project.filterWords + entry))
             p.edit().putBoolean(key, true).apply()
         }
+    }
+
+    /** Saves class names for folder-name detection; the first one saved becomes the active one. */
+    fun addFolderClass(c: Context, id: String, classes: String) = get(c, id)?.let { p ->
+        val list = if (classes in p.folderNameClasses) p.folderNameClasses else p.folderNameClasses + classes
+        save(c, p.copy(folderNameClasses = list, folderNameClass = p.folderNameClass ?: classes))
     }
 
     fun blockArea(c: Context, id: String, area: BlockedArea) = get(c, id)?.let { p ->

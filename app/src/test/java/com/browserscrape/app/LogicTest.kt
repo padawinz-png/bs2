@@ -20,6 +20,12 @@ class LogicTest {
         assertEquals(listOf("sidebar", "object-cover size-full", "ad*"), Project.parseWords("sidebar, object-cover   size-full\nad*, sidebar"))
     }
 
+    @Test fun makesSafeFolderNames() {
+        assertEquals("My Album_ Part 2", Project.safeFolder("  My  Album: Part 2 "))
+        assertEquals("a_b_c", Project.safeFolder("a/b\\c"))
+        assertEquals("x", Project.safeFolder("..x.."))
+    }
+
     @Test fun comparesVersions() {
         assertTrue(Updater.isNewer("0.6.0", "0.5.0"))
         assertTrue(Updater.isNewer("0.10.0", "0.9.9"))

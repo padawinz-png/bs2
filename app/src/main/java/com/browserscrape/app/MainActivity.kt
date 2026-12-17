@@ -65,6 +65,8 @@ class MainActivity : AppCompatActivity() {
     private var pickMode = false
     private var picked: JSONObject? = null
     private var addSimilarImagesOnNextResult = false
+    /** Folder name for images loaded from now on: set with the pick tool, or found on the page by the project's folder class. */
+    private var currentFolderName: String? = null
     private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -195,7 +197,11 @@ class MainActivity : AppCompatActivity() {
         imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
         scraper.blockedAreas = project.blockedAreas.map { it.selector }
         scraper.filterWords = project.filterWords
-        if (project.id != previousId) openProjectSite()
+        scraper.folderClass = project.folderNameClass
+        if (project.id != previousId) {
+            setFolderName(null)
+            openProjectSite()
+        }
     }
 
     /** A project with a base URL gets a compact layout: no URL bar, action buttons or status line, and a large page view. */
@@ -454,7 +460,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         downloader.download(
-            list, project, imageAdapter.referer, imageAdapter::mimeOf,
+            list, project, imageAdapter.referer, imageAdapter::mimeOf, imageAdapter::folderOf,
             onStatus = { status.text = it },
             onDone = { ok, failed ->
                 val where = project.folderDescription
@@ -493,6 +499,20 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pick_done).setOnClickListener { setPickMode(false) }
         findViewById<Button>(R.id.pick_parent).setOnClickListener {
             webView.evaluateJavascript("window.__bsPick && __bsPick.parent()", null)
+        }
+        findViewById<Button>(R.id.pick_folder).setOnClickListener {
+            val p = picked ?: return@setOnClickListener
+            val name = p.optString("text").replace(Regex("\\s+"), " ").trim().take(100)
+            if (name.isBlank()) return@setOnClickListener
+            setFolderName(name)
+            imageAdapter.tagUntaggedWithCurrentFolder()
+            val classes = p.optJSONObject("attributes")?.optString("class").orEmpty().trim().replace(Regex("\\s+"), " ")
+            if (classes.isNotEmpty()) {
+                ProjectStore.addFolderClass(this, project.id, classes)
+                reloadProject()
+            }
+            findViewById<TextView>(R.id.pick_info).text = "Folder name: $name" +
+                if (classes.isNotEmpty()) "\nSaved class “$classes” to ${project.name}." else ""
         }
         findViewById<Button>(R.id.pick_check).setOnClickListener { picked?.let(::showElementDetails) }
         findViewById<Button>(R.id.pick_block_area).setOnClickListener {
@@ -548,7 +568,7 @@ class MainActivity : AppCompatActivity() {
             if (panel == Panel.FULL) setPanel(Panel.NORMAL)
             if (!projectMode && !pageVisible) setPageVisible(true)
             findViewById<TextView>(R.id.pick_info).text = "Tap something on the page to select it."
-            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_check, R.id.pick_block_area, R.id.pick_copy)
+            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_folder, R.id.pick_check, R.id.pick_block_area, R.id.pick_copy)
                 .forEach { findViewById<Button>(it).isEnabled = false }
             webView.evaluateJavascript(pickScript, null)
         } else {
@@ -577,6 +597,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pick_copy).isEnabled = text.isNotBlank()
         findViewById<Button>(R.id.pick_block_area).isEnabled = json.optString("selector").isNotBlank()
         findViewById<Button>(R.id.pick_check).isEnabled = true
+        findViewById<Button>(R.id.pick_folder).isEnabled = text.isNotBlank()
         if (checkDialog != null) updateCheck(json)
     }
 
@@ -754,6 +775,10 @@ class MainActivity : AppCompatActivity() {
         mergeImagesOnNextResult = false
         r.onSuccess { json ->
             json.put("browser", browserVersion())
+            // The project's folder class found a name on this page: use it for images loaded now.
+            json.optString("folderName").takeIf { it.isNotBlank() && it != "null" }?.let { currentFolderName = it }
+            imageAdapter.currentFolder = currentFolderName
+            json.put("folderName", currentFolderName ?: JSONObject.NULL)
             val res = ScrapeResult(json)
             result = res
             exportButton.isEnabled = true
@@ -781,6 +806,13 @@ class MainActivity : AppCompatActivity() {
             status.text = e.message ?: "Scrape failed"
             if (projectMode) Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun setFolderName(name: String?) {
+        currentFolderName = name
+        imageAdapter.currentFolder = name
+        result?.json?.put("folderName", name ?: JSONObject.NULL)
+        if (currentTab() == ScrapeResult.Tab.SUMMARY) render()
     }
 
     /** The engine that renders pages in the app, e.g. "Android System WebView 131.0.6778.135". */

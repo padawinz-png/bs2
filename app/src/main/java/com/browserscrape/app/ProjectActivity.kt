@@ -72,6 +72,7 @@ class ProjectActivity : AppCompatActivity() {
         if (project.minBytes > 0) minKb.setText((project.minBytes / 1024).toString())
         minRes.setText(project.minResolutionText)
         showFilters()
+        showFolderClasses()
         findViewById<Button>(R.id.btn_add_filter).setOnClickListener { addFilter() }
         filterInput.setOnEditorActionListener { _, id, _ ->
             if (id == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { addFilter(); true } else false
@@ -106,6 +107,33 @@ class ProjectActivity : AppCompatActivity() {
         project = project.copy(filterWords = (project.filterWords + words).distinct())
         filterInput.setText("")
         showFilters()
+    }
+
+    private fun showFolderClasses() {
+        val group = findViewById<com.google.android.material.chip.ChipGroup>(R.id.folder_class_chips)
+        group.removeAllViews()
+        group.addView(com.google.android.material.chip.Chip(this).apply {
+            text = "None"
+            isCheckable = true
+            isChecked = project.folderNameClass == null
+            setOnClickListener { project = project.copy(folderNameClass = null); showFolderClasses() }
+        })
+        project.folderNameClasses.forEach { cls ->
+            group.addView(com.google.android.material.chip.Chip(this).apply {
+                text = cls
+                isCheckable = true
+                isChecked = project.folderNameClass == cls
+                isCloseIconVisible = true
+                setOnClickListener { project = project.copy(folderNameClass = cls); showFolderClasses() }
+                setOnCloseIconClickListener {
+                    project = project.copy(
+                        folderNameClasses = project.folderNameClasses - cls,
+                        folderNameClass = project.folderNameClass.takeIf { it != cls },
+                    )
+                    showFolderClasses()
+                }
+            })
+        }
     }
 
     private fun showFilters() {

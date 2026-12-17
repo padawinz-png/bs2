@@ -2,7 +2,9 @@
 // The two placeholders at the bottom are replaced: the CSS selector (a JSON string or null), and the
 // project's blocked areas (a JSON array of selectors whose images are left out), and the project's filter
 // words (images inside an element whose tag, id, class or name matches one are left out).
-(function (selector, blockedAreas, filterWords) {
+// A fourth placeholder holds the project's folder-name classes (e.g. "post-title text-lg") or null:
+// the text of the first element with all those classes is returned as folderName.
+(function (selector, blockedAreas, filterWords, folderClass) {
   var MAX_ITEMS = 2000, MAX_TEXT = 200000;
   function clean(s) { return (s || '').replace(/\s+/g, ' ').trim(); }
   function abs(u) { try { return new URL(u, location.href).href; } catch (e) { return u || ''; } }
@@ -115,6 +117,15 @@
     } catch (e) { selectorError = String(e.message || e); selected = null; }
   }
 
+  var folderName = null;
+  if (folderClass) {
+    try {
+      var fsel = String(folderClass).trim().split(/\s+/).map(function (c) { return '.' + (window.CSS && CSS.escape ? CSS.escape(c) : c); }).join('');
+      var fel = document.querySelector(fsel);
+      if (fel) folderName = clean(fel.innerText || fel.textContent).slice(0, 100) || null;
+    } catch (e) {}
+  }
+
   var text = document.body ? document.body.innerText : '';
   return {
     url: location.href,
@@ -130,7 +141,8 @@
     selector: selector,
     selected: selected,
     selectorError: selectorError,
+    folderName: folderName,
     text: text.length > MAX_TEXT ? text.slice(0, MAX_TEXT) : text,
     textTruncated: text.length > MAX_TEXT
   };
-})(__SELECTOR__, __BLOCKED_AREAS__, __FILTER_WORDS__);
+})(__SELECTOR__, __BLOCKED_AREAS__, __FILTER_WORDS__, __FOLDER_CLASS__);

@@ -59,6 +59,24 @@ class ImageAdapter(
     private val selectedSrcs = LinkedHashSet<String>()
     /** Images taken off the list with Remove; Load doesn't bring them back until Clear or a new page. */
     private val removedSrcs = HashSet<String>()
+    /** Folder name each image got when it was first loaded. Kept for the session, so reloads don't change it. */
+    private val folderBySrc = HashMap<String, String>()
+
+    /** Folder name given to images loaded from now on (null = none yet). */
+    var currentFolder: String? = null
+
+    fun folderOf(src: String): String? = folderBySrc[src]
+
+    private fun tagFolders(list: List<Image>) {
+        val f = currentFolder ?: return
+        list.forEach { if (it.src !in folderBySrc) folderBySrc[it.src] = f }
+    }
+
+    /** Gives the current folder name to listed images that don't have one yet. */
+    fun tagUntaggedWithCurrentFolder() {
+        tagFolders(pageOrder)
+        notifyDataSetChanged()
+    }
     private val infos = HashMap<String, Info>()
     private val thumbs = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -75,6 +93,7 @@ class ImageAdapter(
 
     fun submit(list: List<Image>, pageUrl: String) {
         removedSrcs.clear()
+        tagFolders(list)
         pageOrder = list
         referer = pageUrl
         selectedSrcs.retainAll(list.map { it.src }.toSet())
@@ -84,7 +103,9 @@ class ImageAdapter(
     /** Keeps the images already listed and adds any new ones at the end (for pages that load more as you scroll). */
     fun merge(list: List<Image>, pageUrl: String) {
         val known = pageOrder.mapTo(HashSet()) { it.src }
-        pageOrder = pageOrder + list.filter { it.src !in removedSrcs && known.add(it.src) }
+        val added = list.filter { it.src !in removedSrcs && known.add(it.src) }
+        tagFolders(added)
+        pageOrder = pageOrder + added
         referer = pageUrl
         refresh()
     }
@@ -93,7 +114,9 @@ class ImageAdapter(
     fun add(list: List<Image>) {
         val known = pageOrder.mapTo(HashSet()) { it.src }
         list.forEach { removedSrcs -= it.src }
-        pageOrder = pageOrder + list.filter { known.add(it.src) }
+        val added = list.filter { known.add(it.src) }
+        tagFolders(added)
+        pageOrder = pageOrder + added
         refresh()
     }
 
@@ -242,6 +265,9 @@ class ImageAdapter(
             info == null -> "Loading…"
             else -> "Resolution unknown"
         }
+        val folder = folderBySrc[img.src]
+        h.folder.text = folder?.let { "▸ $it" }.orEmpty()
+        h.folder.visibility = if (folder != null) View.VISIBLE else View.GONE
         h.details.text = when {
             info == null -> ""
             info.error != null -> info.error
@@ -320,6 +346,7 @@ class ImageAdapter(
         val thumbLabel: TextView = v.findViewById(R.id.thumb_label)
         val resolution: TextView = v.findViewById(R.id.resolution)
         val details: TextView = v.findViewById(R.id.details)
+        val folder: TextView = v.findViewById(R.id.folder)
         val block: View = v.findViewById(R.id.block)
 
     }

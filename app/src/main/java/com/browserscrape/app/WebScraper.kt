@@ -68,6 +68,9 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
     /** The active project's filter words: images inside elements named like these are left out. */
     var filterWords: List<String> = emptyList()
 
+    /** Class names whose element's text becomes the folder name (the project's chosen folder class), or null. */
+    var folderClass: String? = null
+
     /** Called whenever a page in the WebView finishes loading (used to re-arm pick mode). */
     var onPageLoaded: (() -> Unit)? = null
 
@@ -102,7 +105,8 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
         val selectorLiteral = selector?.takeIf { it.isNotBlank() }?.let { JSONObject.quote(it) } ?: "null"
         val areas = org.json.JSONArray(blockedAreas).toString()
         webView.evaluateJavascript(script.replace("__SELECTOR__", selectorLiteral).replace("__BLOCKED_AREAS__", areas)
-            .replace("__FILTER_WORDS__", org.json.JSONArray(filterWords).toString())) { raw ->
+            .replace("__FILTER_WORDS__", org.json.JSONArray(filterWords).toString())
+            .replace("__FOLDER_CLASS__", folderClass?.let { JSONObject.quote(it) } ?: "null")) { raw ->
             val result = runCatching {
                 if (raw == null || raw == "null") error("The page returned no data")
                 JSONObject(raw)

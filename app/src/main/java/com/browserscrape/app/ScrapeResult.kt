@@ -56,6 +56,7 @@ class ScrapeResult(val json: JSONObject) {
         return buildString {
             appendLine(title.ifBlank { "(untitled)" })
             appendLine(url)
+            json.optString("folderName").takeIf { it.isNotBlank() && it != "null" }?.let { appendLine("Folder name: $it") }
             if (desc.isNotBlank()) appendLine().appendLine(desc)
             appendLine()
             selected?.let { appendLine("Selector matches: ${it.length()}") }

@@ -54,6 +54,7 @@ The pointer button left of the gear turns on pick mode. Tap anything on the page
 - **Bigger**: select the surrounding element instead
 - **Add image**: add the picked image to the Images tab (it finds images under overlays too)
 - **Similar (N)**: find every element like this one on the page; their images are added to the Images tab, and the matches appear in the Selector tab
+- **Folder name**: use the picked text as the folder name. It shows in Summary as `Folder name: x`, new images are tagged with it (images keep the folder they got when first loaded), and downloads go into a subfolder with that name. The element's classes are saved to the project; under Edit project › Folder name from page, choose which class finds the folder name automatically on every load
 - **Check**: show the element's type (div, span…) and class names; ◀ Parent and Child ▶ step through the page structure, moving the highlight as you go
 - **Block area**: never load images from this part of the site into the Images tab. Saved in the project; unblock it under Edit project › Blocked areas › Manage
 - **Copy text**

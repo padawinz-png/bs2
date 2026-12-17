@@ -30,6 +30,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         project: Project,
         referer: String,
         mimeOf: (String) -> String?,
+        folderOf: (String) -> String?,
         onStatus: (String) -> Unit,
         onDone: (Int, Int) -> Unit,
     ) {
@@ -38,7 +39,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         if (folderUri == null) {
             var failed = 0
             images.forEach { img ->
-                runCatching { enqueue(img, project, referer, mimeOf(img.src)) }.onFailure { failed++ }
+                runCatching { enqueue(img, project, referer, mimeOf(img.src), folderOf(img.src)) }.onFailure { failed++ }
             }
             onDone(images.size - failed, failed)
             return
@@ -49,11 +50,17 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
             onDone(0, images.size)
             return
         }
+        // Create each subfolder once, up front, so parallel saves don't make duplicates.
+        val subdirs = HashMap<String, DocumentFile>()
+        images.mapNotNull { folderOf(it.src)?.let(Project::safeFolder)?.takeIf { f -> f.isNotEmpty() } }.distinct().forEach { name ->
+            (tree.findFile(name)?.takeIf { it.isDirectory } ?: tree.createDirectory(name))?.let { subdirs[name] = it }
+        }
         val saved = AtomicInteger(); val failed = AtomicInteger(); val total = images.size
         onStatus("Saving 0 of $total to ${project.folderDescription}…")
         images.forEach { img ->
             pool.execute {
-                val ok = runCatching { saveToTree(tree, img, referer, mimeOf(img.src)) }.isSuccess
+                val dir = folderOf(img.src)?.let(Project::safeFolder)?.let { subdirs[it] } ?: tree
+                val ok = runCatching { saveToTree(dir, img, referer, mimeOf(img.src)) }.isSuccess
                 if (ok) saved.incrementAndGet() else failed.incrementAndGet()
                 val done = saved.get() + failed.get()
                 main.post {
@@ -64,13 +71,14 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         }
     }
 
-    private fun enqueue(img: ImageAdapter.Image, project: Project, referer: String, mime: String?) {
+    private fun enqueue(img: ImageAdapter.Image, project: Project, referer: String, mime: String?, folder: String?) {
         val name = fileName(img.src, mime)
+        val sub = folder?.let(Project::safeFolder)?.takeIf { it.isNotEmpty() }?.let { "$it/" }.orEmpty()
         val req = DownloadManager.Request(Uri.parse(img.src))
             .setTitle(name)
             .setDescription("BrowserScrape · ${project.name}")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "BrowserScrape/${project.defaultFolderName}/$name")
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "BrowserScrape/${project.defaultFolderName}/$sub$name")
             .addRequestHeader("User-Agent", userAgent)
         if (referer.isNotEmpty()) req.addRequestHeader("Referer", referer)
         CookieManager.getInstance().getCookie(img.src)?.let { req.addRequestHeader("Cookie", it) }
