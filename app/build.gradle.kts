@@ -21,11 +21,11 @@ android {
         applicationId = "com.browserscrape.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.6.1"
         // Where the app looks for updates: update.json plus the APKs, on the repo's "updates" branch.
         // The repo must be public, since the app can't sign in to GitHub.
-        buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/padawinz-png/BS/updates/\"")
+        buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/padawinz-png/bs2/updates/\"")
     }
 
     buildFeatures { buildConfig = true }

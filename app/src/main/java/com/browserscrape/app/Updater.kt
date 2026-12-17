@@ -65,7 +65,7 @@ object Updater {
         try {
             when (conn.responseCode) {
                 200 -> Unit
-                404 -> error("No update information found. If the BS repo on GitHub is private, make it public so the app can read updates.")
+                404 -> error("No update information found. If the bs2 repo on GitHub is private, make it public so the app can read updates.")
                 else -> error("GitHub answered ${conn.responseCode}.")
             }
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
