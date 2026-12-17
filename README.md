@@ -44,7 +44,9 @@ The gear next to the URL field opens Settings:
 
 ## Updates
 
-The app updates itself from this repo's GitHub Releases. Each release is tagged `vX.Y.Z` and carries `BrowserScrape-full.apk` and `BrowserScrape-lite.apk`; the app downloads the one matching its edition and hands it to Android's installer, which asks you to confirm. The repo must be public for this to work, since the app can't sign in to GitHub.
+The app updates itself from the `updates` branch of this repo, which holds `update.json` and the latest `BrowserScrape-full.apk` / `BrowserScrape-lite.apk`. The app compares versions, downloads the APK for its edition and hands it to Android's installer, which asks you to confirm. The repo must be public for this to work, since the app can't sign in to GitHub.
+
+To publish a new version: bump `versionCode`/`versionName` in `app/build.gradle.kts`, then run `scripts/publish-update.sh "release notes"`.
 
 Every build must be signed with the same key or Android refuses the update. Set `signing.storeFile` (and optionally `signing.storePassword`, `signing.keyAlias`, `signing.keyPassword`) in `local.properties`; the keystore is never committed.
 

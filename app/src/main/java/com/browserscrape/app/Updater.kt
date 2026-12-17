@@ -20,14 +20,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * In-app updates from the GitHub Releases of BuildConfig.UPDATE_REPO.
- * Each release is tagged with the version (e.g. v0.6.0) and carries BrowserScrape-full.apk and BrowserScrape-lite.apk.
+ * In-app updates. The repo's "updates" branch holds update.json and the latest APKs
+ * (see scripts/publish-update.sh); the app compares versions and installs the APK for its edition.
  */
 object Updater {
 
     data class Release(val version: String, val notes: String, val apkUrl: String)
 
-    private val assetName get() = if (BuildConfig.CHROME_TRACKING) "BrowserScrape-full.apk" else "BrowserScrape-lite.apk"
     private val main = Handler(Looper.getMainLooper())
 
     /** Checks for a newer version. [manual] = the user tapped the button, so also report "up to date" and errors. */
@@ -52,27 +51,29 @@ object Updater {
         }.start()
     }
 
+    /**
+     * Reads update.json from BuildConfig.UPDATE_BASE_URL:
+     * {"version": "0.6.0", "notes": "...", "full": "BrowserScrape-full.apk", "lite": "BrowserScrape-lite.apk"}
+     */
     private fun latestRelease(): Release? {
-        val conn = (URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest").openConnection() as HttpURLConnection).apply {
+        val base = BuildConfig.UPDATE_BASE_URL
+        val conn = (URL(base + "update.json?t=" + System.currentTimeMillis() / 60_000).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 15_000
-            setRequestProperty("Accept", "application/vnd.github+json")
+            useCaches = false
         }
         try {
             when (conn.responseCode) {
                 200 -> Unit
-                404 -> error("No releases have been published yet.")
-                403, 429 -> error("GitHub is limiting requests right now. Try again in a while.")
+                404 -> error("No update information found. If the BS repo on GitHub is private, make it public so the app can read updates.")
                 else -> error("GitHub answered ${conn.responseCode}.")
             }
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val assets = json.optJSONArray("assets") ?: return null
-            val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
-                .firstOrNull { it.optString("name") == assetName } ?: return null
+            val apk = json.optString(if (BuildConfig.CHROME_TRACKING) "full" else "lite").takeIf { it.isNotBlank() } ?: return null
             return Release(
-                version = json.optString("tag_name").removePrefix("v"),
-                notes = json.optString("body"),
-                apkUrl = apk.getString("browser_download_url"),
+                version = json.optString("version"),
+                notes = json.optString("notes"),
+                apkUrl = if (apk.startsWith("https://")) apk else base + apk,
             )
         } finally {
             conn.disconnect()

@@ -23,8 +23,9 @@ android {
         targetSdk = 35
         versionCode = 5
         versionName = "0.5.0"
-        // Public GitHub repo whose Releases hold the update APKs (BrowserScrape-full.apk / BrowserScrape-lite.apk).
-        buildConfigField("String", "UPDATE_REPO", "\"padawinz-png/BS\"")
+        // Where the app looks for updates: update.json plus the APKs, on the repo's "updates" branch.
+        // The repo must be public, since the app can't sign in to GitHub.
+        buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/padawinz-png/BS/updates/\"")
     }
 
     buildFeatures { buildConfig = true }
