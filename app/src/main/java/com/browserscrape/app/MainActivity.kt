@@ -753,6 +753,7 @@ class MainActivity : AppCompatActivity() {
         addSimilarImagesOnNextResult = false
         mergeImagesOnNextResult = false
         r.onSuccess { json ->
+            json.put("browser", browserVersion())
             val res = ScrapeResult(json)
             result = res
             exportButton.isEnabled = true
@@ -780,6 +781,14 @@ class MainActivity : AppCompatActivity() {
             status.text = e.message ?: "Scrape failed"
             if (projectMode) Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
         }
+    }
+
+    /** The engine that renders pages in the app, e.g. "Android System WebView 131.0.6778.135". */
+    private fun browserVersion(): String {
+        val pkg = WebView.getCurrentWebViewPackage() ?: return "Android WebView"
+        val name = runCatching { packageManager.getApplicationLabel(pkg.applicationInfo!!).toString() }.getOrNull()
+            ?: pkg.packageName
+        return "$name ${pkg.versionName}"
     }
 
     private fun currentTab(): ScrapeResult.Tab? =

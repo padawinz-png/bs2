@@ -24,7 +24,8 @@ class ProjectActivity : AppCompatActivity() {
     private lateinit var baseUrl: TextInputEditText
     private lateinit var minKb: TextInputEditText
     private lateinit var minRes: TextInputEditText
-    private lateinit var filterWords: TextInputEditText
+    private lateinit var filterInput: TextInputEditText
+    private lateinit var filterChips: com.google.android.material.chip.ChipGroup
     private lateinit var minResLayout: TextInputLayout
     private lateinit var blockedCount: TextView
     private lateinit var blockedAreasCount: TextView
@@ -59,7 +60,8 @@ class ProjectActivity : AppCompatActivity() {
         baseUrl = findViewById(R.id.base_url)
         minKb = findViewById(R.id.min_kb)
         minRes = findViewById(R.id.min_res)
-        filterWords = findViewById(R.id.filter_words)
+        filterInput = findViewById(R.id.filter_input)
+        filterChips = findViewById(R.id.filter_chips)
         minResLayout = findViewById(R.id.min_res_layout)
         blockedCount = findViewById(R.id.blocked_count)
         blockedAreasCount = findViewById(R.id.blocked_areas_count)
@@ -69,7 +71,11 @@ class ProjectActivity : AppCompatActivity() {
         baseUrl.setText(project.baseUrl)
         if (project.minBytes > 0) minKb.setText((project.minBytes / 1024).toString())
         minRes.setText(project.minResolutionText)
-        filterWords.setText(project.filterWords.joinToString(", "))
+        showFilters()
+        findViewById<Button>(R.id.btn_add_filter).setOnClickListener { addFilter() }
+        filterInput.setOnEditorActionListener { _, id, _ ->
+            if (id == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { addFilter(); true } else false
+        }
         showBlocked()
         showFolder()
 
@@ -90,6 +96,29 @@ class ProjectActivity : AppCompatActivity() {
                     finish()
                 }
                 .show()
+        }
+    }
+
+    /** Adds what's typed (commas split it into several entries) and clears the field. */
+    private fun addFilter() {
+        val words = Project.parseWords(filterInput.text.toString())
+        if (words.isEmpty()) return
+        project = project.copy(filterWords = (project.filterWords + words).distinct())
+        filterInput.setText("")
+        showFilters()
+    }
+
+    private fun showFilters() {
+        filterChips.removeAllViews()
+        project.filterWords.forEach { word ->
+            filterChips.addView(com.google.android.material.chip.Chip(this).apply {
+                text = word
+                isCloseIconVisible = true
+                setOnCloseIconClickListener {
+                    project = project.copy(filterWords = project.filterWords - word)
+                    showFilters()
+                }
+            })
         }
     }
 
@@ -155,7 +184,6 @@ class ProjectActivity : AppCompatActivity() {
             name = name.text.toString().trim().ifEmpty { project.name },
             baseUrl = url,
             minBytes = (minKb.text.toString().trim().toLongOrNull() ?: 0) * 1024,
-            filterWords = Project.parseWords(filterWords.text.toString()),
             minPixels = pixels ?: project.minPixels,
             minResolutionText = if (pixels != null) minRes.text.toString().trim() else project.minResolutionText,
         )

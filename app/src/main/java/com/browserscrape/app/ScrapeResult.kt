@@ -68,6 +68,7 @@ class ScrapeResult(val json: JSONObject) {
             appendLine("Text: ${json.optString("text").length} characters")
             appendLine()
             appendLine("Scraped at ${json.optString("scrapedAt")}")
+            json.optString("browser").takeIf { it.isNotBlank() }?.let { appendLine("Browser: $it") }
         }
     }
 
