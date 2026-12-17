@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.BrowserScrape" parent="Theme.Material3.DayNight">
+        <item name="colorPrimary">#1F6FEB</item>
+        <item name="colorSecondary">#1F6FEB</item>
+    </style>
+</resources>

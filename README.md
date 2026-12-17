@@ -1,0 +1,48 @@
+# BrowserScrape
+
+Android app that scrapes the web page you have open in Chrome.
+
+## How it gets the Chrome page
+
+Android doesn't let one app read another app's web page directly, so there are two routes:
+
+1. **Share (always works):** in Chrome tap ⋮ › Share › **Scrape page (BrowserScrape)**. The app opens and scrapes that URL.
+2. **Chrome tracking (optional, no sharing needed):** turn on *BrowserScrape: Chrome page tracker* in Settings › Accessibility. It reads only Chrome's address bar. Then either tap **Use Chrome page** in the app, or add the **Scrape Chrome page** Quick Settings tile and tap it while you're in Chrome.
+   - On Android 13+ for a sideloaded APK, first open Settings › Apps › BrowserScrape › ⋮ › *Allow restricted settings*, or the toggle stays greyed out.
+
+## What it scrapes
+
+The page is loaded in an in-app WebView so JavaScript-rendered content is included, then `app/src/main/assets/extract.js` collects:
+title, URL, meta tags, headings, links, images, tables, JSON-LD structured data, and the full visible text.
+Type a **CSS selector** (e.g. `.price`, `h2 a`, `table.results td`) to pull just matching elements.
+
+**Show page** reveals the loaded page so you can sign in, scroll, accept cookies or click "load more", then **Re-scrape view** scrapes it as it is now.
+Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages sign in once via **Show page** (cookies are kept).
+
+## Export
+
+⋮ menu: **Share as JSON** (everything), **Share as CSV** (links, images, selector matches, one file per table), **Copy this tab**.
+
+## Build
+
+Requires JDK 17+ and the Android SDK (platform 35).
+
+```
+./gradlew assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Or open the folder in Android Studio and press Run.
+
+## Code map
+
+| File | Role |
+|---|---|
+| `MainActivity.kt` | UI, share-intent handling, tabs, export menu |
+| `WebScraper.kt` | Loads the page in a WebView, waits for it to settle, runs `extract.js` |
+| `assets/extract.js` | The in-page extraction logic |
+| `ScrapeResult.kt` | Formats results per tab and builds CSVs |
+| `Exporter.kt` | Writes files and opens the share sheet |
+| `ChromeWatcherService.kt` | Optional accessibility service that tracks Chrome's current URL |
+| `ScrapeTileService.kt` | Quick Settings tile |
+| `CurrentPage.kt` | Stores the last Chrome URL |
