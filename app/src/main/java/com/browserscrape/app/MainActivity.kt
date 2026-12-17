@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var h6: H6Collector
     private lateinit var imageAdapter: ImageAdapter
     private lateinit var imageList: androidx.recyclerview.widget.RecyclerView
+    private lateinit var imagePanel: View
     private lateinit var textScroll: View
     private var pendingDownload: (() -> Unit)? = null
 
@@ -79,14 +80,29 @@ class MainActivity : AppCompatActivity() {
         h6 = H6Collector(this)
         textScroll = findViewById(R.id.text_scroll)
         imageList = findViewById(R.id.image_list)
-        imageAdapter = ImageAdapter(this, webView.settings.userAgentString) { action ->
+        imagePanel = findViewById(R.id.image_panel)
+        val imageCount = findViewById<TextView>(R.id.image_count)
+        val sortButton = findViewById<Button>(R.id.btn_sort_images)
+        sortButton.setOnClickListener { anchor ->
+            val popup = android.widget.PopupMenu(this, anchor)
+            ImageAdapter.Sort.entries.forEachIndexed { i, s -> popup.menu.add(0, i, i, s.label) }
+            popup.setOnMenuItemClickListener { item ->
+                val chosen = ImageAdapter.Sort.entries[item.itemId]
+                imageAdapter.setSort(chosen)
+                sortButton.text = "Sort: ${chosen.label}"
+                imageList.scrollToPosition(0)
+                true
+            }
+            popup.show()
+        }
+        imageAdapter = ImageAdapter(this, webView.settings.userAgentString, beforeDownload = { action ->
             val needsPermission = android.os.Build.VERSION.SDK_INT < 29 &&
                 checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
             if (needsPermission) {
                 pendingDownload = action
                 storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
             } else action()
-        }
+        }, onProgress = { imageCount.text = it })
         imageList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
         imageList.adapter = imageAdapter
 
@@ -243,7 +259,7 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         val tab = tabs.getTabAt(tabs.selectedTabPosition)?.tag as? ScrapeResult.Tab ?: ScrapeResult.Tab.SUMMARY
         val showImages = tab == ScrapeResult.Tab.IMAGES && result != null && imageAdapter.itemCount > 0
-        imageList.visibility = if (showImages) View.VISIBLE else View.GONE
+        imagePanel.visibility = if (showImages) View.VISIBLE else View.GONE
         textScroll.visibility = if (showImages) View.GONE else View.VISIBLE
         if (tab == ScrapeResult.Tab.H6_LIST) {
             resultText.text = h6.display()

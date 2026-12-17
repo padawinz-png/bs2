@@ -21,7 +21,7 @@ Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages s
 
 ## Images tab
 
-Shows each image on the page as a thumbnail, with its real resolution (read from the image file), file type and size, and a **Download** button that saves the full image to Downloads/BrowserScrape.
+Shows each image on the page as a thumbnail, with its real resolution (read from the image file), file type and size, and a **Download** button that saves the full image to Downloads/BrowserScrape. **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
 
 ## H6 title list
 

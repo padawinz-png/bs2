@@ -28,7 +28,21 @@ class ImageAdapter(
     private val context: Context,
     private val userAgent: String,
     private val beforeDownload: (() -> Unit) -> Unit,
+    private val onProgress: (String) -> Unit,
 ) : RecyclerView.Adapter<ImageAdapter.Holder>() {
+
+    enum class Sort(val label: String) {
+        PAGE("Page order"),
+        SIZE_DESC("File size: largest first"),
+        SIZE_ASC("File size: smallest first"),
+        RES_DESC("Resolution: largest first"),
+        RES_ASC("Resolution: smallest first"),
+    }
+
+    var sort: Sort = Sort.PAGE
+        private set
+    private var pageOrder: List<Image> = emptyList()
+    private val resortRunnable = Runnable { applySort() }
 
     data class Image(val src: String, val alt: String, val pageWidth: Int, val pageHeight: Int)
 
@@ -47,9 +61,54 @@ class ImageAdapter(
     private val thumbPx = (88 * context.resources.displayMetrics.density).toInt()
 
     fun submit(list: List<Image>, pageUrl: String) {
-        images = list
+        pageOrder = list
         referer = pageUrl
+        setSort(sort)
+    }
+
+    /** Changes the order. Sorting by size or resolution first measures every image in the background. */
+    fun setSort(newSort: Sort) {
+        sort = newSort
+        if (sort != Sort.PAGE) pageOrder.forEach { if (it.src !in infos) load(it.src) }
+        applySort()
+    }
+
+    private fun applySort() {
+        main.removeCallbacks(resortRunnable)
+        images = when (sort) {
+            Sort.PAGE -> pageOrder
+            Sort.SIZE_DESC -> sortedBy(descending = true) { infos[it.src]?.bytes?.takeIf { b -> b > 0 }?.toLong() }
+            Sort.SIZE_ASC -> sortedBy(descending = false) { infos[it.src]?.bytes?.takeIf { b -> b > 0 }?.toLong() }
+            Sort.RES_DESC -> sortedBy(descending = true, key = ::pixels)
+            Sort.RES_ASC -> sortedBy(descending = false, key = ::pixels)
+        }
         notifyDataSetChanged()
+        reportProgress()
+    }
+
+    /** Sorts by [key]; images whose value isn't known (yet) always go last, in page order. */
+    private fun sortedBy(descending: Boolean, key: (Image) -> Long?): List<Image> {
+        val (known, unknown) = pageOrder.partition { key(it) != null }
+        val sorted = known.sortedBy { key(it)!! }
+        return (if (descending) sorted.reversed() else sorted) + unknown
+    }
+
+    private fun pixels(img: Image): Long? {
+        val info = infos[img.src]
+        return when {
+            info != null && info.width > 0 -> info.width.toLong() * info.height
+            img.pageWidth > 0 -> img.pageWidth.toLong() * img.pageHeight
+            else -> null
+        }
+    }
+
+    private fun reportProgress() {
+        val total = pageOrder.size
+        val measured = pageOrder.count { it.src in infos }
+        onProgress(
+            if (sort != Sort.PAGE && measured < total) "$total images · measuring $measured of $total…"
+            else "$total images"
+        )
     }
 
     override fun getItemCount() = images.size
@@ -105,8 +164,15 @@ class ImageAdapter(
                 inFlight.remove(src)
                 info.thumb?.let { thumbs.put(src, it) }
                 infos[src] = info.copy(thumb = null) // the bitmap lives in the LRU cache only
-                val idx = images.indexOfFirst { it.src == src }
-                if (idx >= 0) notifyItemChanged(idx)
+                if (sort != Sort.PAGE) {
+                    // Re-sort as measurements arrive, but at most a few times a second.
+                    main.removeCallbacks(resortRunnable)
+                    main.postDelayed(resortRunnable, 400)
+                } else {
+                    val idx = images.indexOfFirst { it.src == src }
+                    if (idx >= 0) notifyItemChanged(idx)
+                }
+                reportProgress()
             }
         }
     }

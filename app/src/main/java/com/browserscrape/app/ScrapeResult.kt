@@ -15,8 +15,8 @@ class ScrapeResult(val json: JSONObject) {
     private val selected: JSONArray? get() = json.optJSONArray("selected")
 
     enum class Tab(val label: String) {
-        SUMMARY("Summary"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"), LINKS("Links"),
-        IMAGES("Images"), HEADINGS("Headings"), TABLES("Tables"), JSON("JSON")
+        SUMMARY("Summary"), IMAGES("Images"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
+        LINKS("Links"), HEADINGS("Headings"), TABLES("Tables"), JSON("JSON")
     }
 
     fun format(tab: Tab): String = when (tab) {
