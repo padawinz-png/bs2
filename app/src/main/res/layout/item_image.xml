@@ -6,9 +6,15 @@
     android:orientation="horizontal"
     android:paddingVertical="6dp">
 
+    <CheckBox
+        android:id="@+id/select"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="40dp" />
+
     <FrameLayout
-        android:layout_width="88dp"
-        android:layout_height="88dp"
+        android:layout_width="80dp"
+        android:layout_height="80dp"
         android:background="#22888888">
         <ImageView
             android:id="@+id/thumb"
@@ -27,7 +33,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
+        android:layout_marginStart="8dp"
         android:layout_weight="1"
         android:orientation="vertical">
         <TextView
@@ -56,11 +62,21 @@
             android:textAppearance="?attr/textAppearanceLabelSmall" />
     </LinearLayout>
 
-    <Button
-        android:id="@+id/download"
-        style="@style/Widget.Material3.Button.TonalButton"
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:text="Download" />
+        android:orientation="vertical">
+        <Button
+            android:id="@+id/download"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Download" />
+        <Button
+            android:id="@+id/block"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Block" />
+    </LinearLayout>
 </LinearLayout>

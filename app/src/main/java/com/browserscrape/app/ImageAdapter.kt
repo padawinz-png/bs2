@@ -1,11 +1,8 @@
 package com.browserscrape.app
 
-import android.app.DownloadManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -13,23 +10,32 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.URLUtil
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-/** Images tab: thumbnail, real resolution, file size/type, and a Download button per image. */
+/**
+ * Images tab: thumbnail, real resolution, file type and size, a checkbox for bulk download,
+ * and Download / Block buttons. Hides blocked images and those below the project's minimums.
+ */
 class ImageAdapter(
-    private val context: Context,
+    context: Context,
     private val userAgent: String,
-    private val beforeDownload: (() -> Unit) -> Unit,
-    private val onProgress: (String) -> Unit,
+    private val onDownload: (Image) -> Unit,
+    private val onBlock: (Image) -> Unit,
+    /** Called when the header text or the selection changes. */
+    private val onChanged: () -> Unit,
 ) : RecyclerView.Adapter<ImageAdapter.Holder>() {
+
+    data class Image(val src: String, val alt: String, val pageWidth: Int, val pageHeight: Int)
+
+    /** Which images to hide: the project's blocked list and minimums (0 = no minimum). */
+    data class Filter(val blocked: Set<String> = emptySet(), val minBytes: Long = 0, val minPixels: Long = 0)
 
     enum class Sort(val label: String) {
         PAGE("Page order"),
@@ -39,18 +45,19 @@ class ImageAdapter(
         RES_ASC("Resolution: smallest first"),
     }
 
+    /** What we learn by fetching the image ourselves. */
+    private data class Info(val width: Int, val height: Int, val bytes: Int, val mime: String?, val error: String?)
+
     var sort: Sort = Sort.PAGE
         private set
+    var filter = Filter()
+        private set
+    var referer: String = ""
+        private set
+
     private var pageOrder: List<Image> = emptyList()
-    private val resortRunnable = Runnable { applySort() }
-
-    data class Image(val src: String, val alt: String, val pageWidth: Int, val pageHeight: Int)
-
-    /** What we learn by fetching the image ourselves. */
-    private data class Info(val thumb: Bitmap?, val width: Int, val height: Int, val bytes: Int, val mime: String?, val error: String?)
-
     private var images: List<Image> = emptyList()
-    private var referer: String = ""
+    private val selectedSrcs = LinkedHashSet<String>()
     private val infos = HashMap<String, Info>()
     private val thumbs = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -58,40 +65,73 @@ class ImageAdapter(
     private val inFlight = HashSet<String>()
     private val pool = Executors.newFixedThreadPool(4)
     private val main = Handler(Looper.getMainLooper())
-    private val thumbPx = (88 * context.resources.displayMetrics.density).toInt()
+    private val thumbPx = (80 * context.resources.displayMetrics.density).toInt()
+    private val refreshRunnable = Runnable { refresh() }
+
+    /** The images currently shown, in display order. */
+    val visible: List<Image> get() = images
+    val selected: List<Image> get() = images.filter { it.src in selectedSrcs }
 
     fun submit(list: List<Image>, pageUrl: String) {
         pageOrder = list
         referer = pageUrl
-        setSort(sort)
+        selectedSrcs.retainAll(list.map { it.src }.toSet())
+        refresh()
     }
 
-    /** Changes the order. Sorting by size or resolution first measures every image in the background. */
+    fun setFilter(f: Filter) {
+        filter = f
+        refresh()
+    }
+
     fun setSort(newSort: Sort) {
         sort = newSort
-        if (sort != Sort.PAGE) pageOrder.forEach { if (it.src !in infos) load(it.src) }
-        applySort()
+        refresh()
     }
 
-    private fun applySort() {
-        main.removeCallbacks(resortRunnable)
+    fun mimeOf(src: String): String? = infos[src]?.mime
+
+    fun selectAll(on: Boolean) {
+        if (on) images.forEach { selectedSrcs += it.src } else selectedSrcs.clear()
+        notifyDataSetChanged()
+        onChanged()
+    }
+
+    val allVisibleSelected: Boolean get() = images.isNotEmpty() && images.all { it.src in selectedSrcs }
+
+    private val needsMeasuring get() = sort != Sort.PAGE || filter.minBytes > 0 || filter.minPixels > 0
+
+    /** Re-applies filter and sort. Measures every image first when sorting or size/resolution minimums need it. */
+    private fun refresh() {
+        main.removeCallbacks(refreshRunnable)
+        if (needsMeasuring) pageOrder.forEach { if (it.src !in infos) load(it.src) }
+        val shown = pageOrder.filter(::passes)
         images = when (sort) {
-            Sort.PAGE -> pageOrder
-            Sort.SIZE_DESC -> sortedBy(descending = true) { infos[it.src]?.bytes?.takeIf { b -> b > 0 }?.toLong() }
-            Sort.SIZE_ASC -> sortedBy(descending = false) { infos[it.src]?.bytes?.takeIf { b -> b > 0 }?.toLong() }
-            Sort.RES_DESC -> sortedBy(descending = true, key = ::pixels)
-            Sort.RES_ASC -> sortedBy(descending = false, key = ::pixels)
+            Sort.PAGE -> shown
+            Sort.SIZE_DESC -> sortBy(shown, descending = true, key = ::bytes)
+            Sort.SIZE_ASC -> sortBy(shown, descending = false, key = ::bytes)
+            Sort.RES_DESC -> sortBy(shown, descending = true, key = ::pixels)
+            Sort.RES_ASC -> sortBy(shown, descending = false, key = ::pixels)
         }
         notifyDataSetChanged()
-        reportProgress()
+        onChanged()
     }
 
-    /** Sorts by [key]; images whose value isn't known (yet) always go last, in page order. */
-    private fun sortedBy(descending: Boolean, key: (Image) -> Long?): List<Image> {
-        val (known, unknown) = pageOrder.partition { key(it) != null }
+    private fun passes(img: Image): Boolean {
+        if (img.src in filter.blocked) return false
+        if (filter.minBytes > 0) bytes(img)?.let { if (it < filter.minBytes) return false }
+        if (filter.minPixels > 0) pixels(img)?.let { if (it < filter.minPixels) return false }
+        return true
+    }
+
+    /** Images whose value isn't known (yet) always go last, in page order. */
+    private fun sortBy(list: List<Image>, descending: Boolean, key: (Image) -> Long?): List<Image> {
+        val (known, unknown) = list.partition { key(it) != null }
         val sorted = known.sortedBy { key(it)!! }
         return (if (descending) sorted.reversed() else sorted) + unknown
     }
+
+    private fun bytes(img: Image): Long? = infos[img.src]?.bytes?.takeIf { it > 0 }?.toLong()
 
     private fun pixels(img: Image): Long? {
         val info = infos[img.src]
@@ -102,13 +142,17 @@ class ImageAdapter(
         }
     }
 
-    private fun reportProgress() {
-        val total = pageOrder.size
+    /** Header line, e.g. "40 shown · 12 hidden by filters · 3 blocked · measuring 20 of 55…" */
+    fun summary(): String {
+        val blocked = pageOrder.count { it.src in filter.blocked }
+        val hiddenByMin = pageOrder.size - blocked - images.size
         val measured = pageOrder.count { it.src in infos }
-        onProgress(
-            if (sort != Sort.PAGE && measured < total) "$total images · measuring $measured of $total…"
-            else "$total images"
-        )
+        return buildList {
+            add("${images.size} shown")
+            if (hiddenByMin > 0) add("$hiddenByMin below minimum")
+            if (blocked > 0) add("$blocked blocked")
+            if (needsMeasuring && measured < pageOrder.size) add("measuring $measured of ${pageOrder.size}…")
+        }.joinToString(" · ")
     }
 
     override fun getItemCount() = images.size
@@ -118,11 +162,17 @@ class ImageAdapter(
 
     override fun onBindViewHolder(h: Holder, position: Int) {
         val img = images[position]
-        h.itemView.tag = img.src
         h.alt.text = img.alt.ifBlank { "(no alt text)" }
-        h.alt.visibility = View.VISIBLE
         h.src.text = img.src
-        h.download.setOnClickListener { beforeDownload { download(img) } }
+        h.download.setOnClickListener { onDownload(img) }
+        h.block.setOnClickListener { onBlock(img) }
+        h.select.setOnCheckedChangeListener(null)
+        h.select.isChecked = img.src in selectedSrcs
+        h.select.setOnCheckedChangeListener { _, on ->
+            if (on) selectedSrcs += img.src else selectedSrcs -= img.src
+            onChanged()
+        }
+        h.itemView.setOnClickListener { h.select.toggle() }
 
         val info = infos[img.src]
         val bmp = thumbs.get(img.src)
@@ -133,52 +183,48 @@ class ImageAdapter(
             info != null -> (info.mime?.substringAfter('/')?.uppercase() ?: "?")
             else -> "…"
         }
-        h.resolution.text = resolutionText(img, info)
-        h.details.text = detailsText(info)
+        h.resolution.text = when {
+            info != null && info.width > 0 -> "${info.width} × ${info.height}"
+            img.pageWidth > 0 -> "${img.pageWidth} × ${img.pageHeight}"
+            info == null -> "Loading…"
+            else -> "Resolution unknown"
+        }
+        h.details.text = when {
+            info == null -> ""
+            info.error != null -> info.error
+            else -> listOfNotNull(
+                info.mime?.substringAfter('/')?.uppercase(),
+                info.bytes.takeIf { it > 0 }?.let(::formatBytes)
+            ).joinToString(" · ")
+        }
 
         // Fetch on first view, or again if the thumbnail was evicted from the memory cache.
         if (info == null || (bmp == null && info.error == null && info.width > 0)) load(img.src)
     }
 
-    private fun resolutionText(img: Image, info: Info?): String = when {
-        info != null && info.width > 0 -> "${info.width} × ${info.height}"
-        img.pageWidth > 0 -> "${img.pageWidth} × ${img.pageHeight}"
-        info == null -> "Loading…"
-        else -> "Resolution unknown"
-    }
-
-    private fun detailsText(info: Info?): String = when {
-        info == null -> ""
-        info.error != null -> info.error
-        else -> listOfNotNull(
-            info.mime?.substringAfter('/')?.uppercase(),
-            info.bytes.takeIf { it > 0 }?.let(::formatBytes)
-        ).joinToString(" · ")
-    }
-
     private fun load(src: String) {
         if (!inFlight.add(src)) return
         pool.execute {
-            val info = fetch(src)
+            val (info, thumb) = fetch(src)
             main.post {
                 inFlight.remove(src)
-                info.thumb?.let { thumbs.put(src, it) }
-                infos[src] = info.copy(thumb = null) // the bitmap lives in the LRU cache only
-                if (sort != Sort.PAGE) {
-                    // Re-sort as measurements arrive, but at most a few times a second.
-                    main.removeCallbacks(resortRunnable)
-                    main.postDelayed(resortRunnable, 400)
+                thumb?.let { thumbs.put(src, it) }
+                infos[src] = info
+                if (needsMeasuring) {
+                    // Re-filter and re-sort as measurements arrive, a few times a second at most.
+                    main.removeCallbacks(refreshRunnable)
+                    main.postDelayed(refreshRunnable, 400)
                 } else {
                     val idx = images.indexOfFirst { it.src == src }
                     if (idx >= 0) notifyItemChanged(idx)
                 }
-                reportProgress()
+                onChanged()
             }
         }
     }
 
     /** Downloads the image (max 20 MB), reads its true size, and decodes a small thumbnail. */
-    private fun fetch(src: String): Info = try {
+    private fun fetch(src: String): Pair<Info, Bitmap?> = try {
         val conn = (URL(src).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 20_000
@@ -202,38 +248,21 @@ class ImageAdapter(
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0) {
-            Info(null, 0, 0, bytes.size, mime, if (mime?.contains("svg") == true) "SVG · ${formatBytes(bytes.size)}" else "Can't preview this format")
+            Info(0, 0, bytes.size, mime, if (mime?.contains("svg") == true) "SVG · ${formatBytes(bytes.size)}" else "Can't preview this format") to null
         } else {
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= thumbPx && bounds.outHeight / (sample * 2) >= thumbPx) sample *= 2
             val thumb = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            Info(thumb, bounds.outWidth, bounds.outHeight, bytes.size, mime ?: bounds.outMimeType, null)
+            Info(bounds.outWidth, bounds.outHeight, bytes.size, mime ?: bounds.outMimeType, null) to thumb
         }
     } catch (e: Exception) {
-        Info(null, 0, 0, 0, null, e.message?.take(80) ?: "Failed to load")
-    }
-
-    private fun download(img: Image) {
-        val name = URLUtil.guessFileName(img.src, null, infos[img.src]?.mime)
-        val req = DownloadManager.Request(Uri.parse(img.src))
-            .setTitle(name)
-            .setDescription("BrowserScrape")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "BrowserScrape/$name")
-            .addRequestHeader("User-Agent", userAgent)
-        if (referer.isNotEmpty()) req.addRequestHeader("Referer", referer)
-        CookieManager.getInstance().getCookie(img.src)?.let { req.addRequestHeader("Cookie", it) }
-        try {
-            context.getSystemService(DownloadManager::class.java).enqueue(req)
-            Toast.makeText(context, "Downloading to Downloads/BrowserScrape/$name", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(context, "Download failed: ${e.message}", Toast.LENGTH_LONG).show()
-        }
+        Info(0, 0, 0, null, e.message?.take(80) ?: "Failed to load") to null
     }
 
     fun shutdown() = pool.shutdownNow()
 
     class Holder(v: View) : RecyclerView.ViewHolder(v) {
+        val select: CheckBox = v.findViewById(R.id.select)
         val thumb: ImageView = v.findViewById(R.id.thumb)
         val thumbLabel: TextView = v.findViewById(R.id.thumb_label)
         val resolution: TextView = v.findViewById(R.id.resolution)
@@ -241,6 +270,7 @@ class ImageAdapter(
         val alt: TextView = v.findViewById(R.id.alt)
         val src: TextView = v.findViewById(R.id.src)
         val download: Button = v.findViewById(R.id.download)
+        val block: Button = v.findViewById(R.id.block)
     }
 
     companion object {

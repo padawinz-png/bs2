@@ -27,7 +27,7 @@ object Updater {
 
     data class Release(val version: String, val notes: String, val apkUrl: String)
 
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
     /** Checks for a newer version. [manual] = the user tapped the button, so also report "up to date" and errors. */
     fun check(activity: Activity, manual: Boolean) {

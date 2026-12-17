@@ -1,0 +1,120 @@
+package com.browserscrape.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/**
+ * Per-site settings. Stored as JSON so new fields can be added later without losing old projects:
+ * unknown keys are ignored and missing keys fall back to defaults.
+ */
+data class Project(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val baseUrl: String = "",
+    val blockedImages: Set<String> = emptySet(),
+    val minBytes: Long = 0,
+    val minPixels: Long = 0,
+    /** What the user typed for the resolution minimum, e.g. "800x600", shown back in the editor. */
+    val minResolutionText: String = "",
+    /** A folder picked with the system folder picker (content:// tree URI), or null for Downloads/BrowserScrape/<name>. */
+    val downloadFolderUri: String? = null,
+    val downloadFolderLabel: String? = null,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("baseUrl", baseUrl)
+        .put("blockedImages", JSONArray(blockedImages.toList()))
+        .put("minBytes", minBytes)
+        .put("minPixels", minPixels)
+        .put("minResolutionText", minResolutionText)
+        .put("downloadFolderUri", downloadFolderUri ?: JSONObject.NULL)
+        .put("downloadFolderLabel", downloadFolderLabel ?: JSONObject.NULL)
+
+    /** Folder name used under Downloads/BrowserScrape when no custom folder is chosen. */
+    val defaultFolderName: String get() = name.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifEmpty { "Project" }
+
+    val folderDescription: String
+        get() = downloadFolderLabel ?: "Downloads/BrowserScrape/$defaultFolderName"
+
+    companion object {
+        fun fromJson(o: JSONObject) = Project(
+            id = o.optString("id").ifEmpty { UUID.randomUUID().toString() },
+            name = o.optString("name").ifEmpty { "Project" },
+            baseUrl = o.optString("baseUrl"),
+            blockedImages = o.optJSONArray("blockedImages")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+            minBytes = o.optLong("minBytes"),
+            minPixels = o.optLong("minPixels"),
+            minResolutionText = o.optString("minResolutionText"),
+            downloadFolderUri = o.optString("downloadFolderUri").takeIf { it.isNotEmpty() && it != "null" },
+            downloadFolderLabel = o.optString("downloadFolderLabel").takeIf { it.isNotEmpty() && it != "null" },
+        )
+
+        /** Parses "800x600", "800×600", "800 x 600" or a plain pixel count. Returns null if unreadable, 0 if empty. */
+        fun parsePixels(text: String): Long? {
+            val t = text.trim().lowercase()
+            if (t.isEmpty()) return 0
+            val parts = t.split('x', '×', '*').map { it.trim() }
+            return when (parts.size) {
+                1 -> parts[0].toLongOrNull()
+                2 -> { val w = parts[0].toLongOrNull(); val h = parts[1].toLongOrNull(); if (w != null && h != null) w * h else null }
+                else -> null
+            }
+        }
+    }
+}
+
+/** Saves projects and remembers which one is active. There is always at least one project. */
+object ProjectStore {
+    private const val PREFS = "projects"
+    private const val KEY_LIST = "list"
+    private const val KEY_ACTIVE = "active"
+
+    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun all(c: Context): List<Project> {
+        val arr = JSONArray(prefs(c).getString(KEY_LIST, "[]"))
+        val list = (0 until arr.length()).map { Project.fromJson(arr.getJSONObject(it)) }
+        if (list.isNotEmpty()) return list
+        val first = Project(name = "Default")
+        saveAll(c, listOf(first))
+        setActive(c, first.id)
+        return listOf(first)
+    }
+
+    fun get(c: Context, id: String): Project? = all(c).firstOrNull { it.id == id }
+
+    fun active(c: Context): Project {
+        val list = all(c)
+        val id = prefs(c).getString(KEY_ACTIVE, null)
+        return list.firstOrNull { it.id == id } ?: list.first()
+    }
+
+    fun setActive(c: Context, id: String) = prefs(c).edit().putString(KEY_ACTIVE, id).apply()
+
+    /** Adds or replaces a project (matched by id). */
+    fun save(c: Context, project: Project) {
+        val list = all(c).toMutableList()
+        val i = list.indexOfFirst { it.id == project.id }
+        if (i >= 0) list[i] = project else list += project
+        saveAll(c, list)
+    }
+
+    fun delete(c: Context, id: String) {
+        val remaining = all(c).filterNot { it.id == id }
+        saveAll(c, remaining)
+        if (prefs(c).getString(KEY_ACTIVE, null) == id) prefs(c).edit().remove(KEY_ACTIVE).apply()
+        all(c) // recreates "Default" if that was the last one
+    }
+
+    fun block(c: Context, id: String, src: String) = get(c, id)?.let { save(c, it.copy(blockedImages = it.blockedImages + src)) }
+    fun unblock(c: Context, id: String, srcs: Collection<String>) = get(c, id)?.let { save(c, it.copy(blockedImages = it.blockedImages - srcs.toSet())) }
+
+    private fun saveAll(c: Context, list: List<Project>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(it.toJson()) }
+        prefs(c).edit().putString(KEY_LIST, arr.toString()).apply()
+    }
+}

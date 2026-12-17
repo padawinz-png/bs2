@@ -50,6 +50,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scraper: WebScraper
     private lateinit var h6: H6Collector
     private lateinit var imageAdapter: ImageAdapter
+    private lateinit var downloader: ImageDownloader
+    private lateinit var project: Project
+    private lateinit var projectButton: Button
+    private lateinit var imageCount: TextView
+    private lateinit var selectAllButton: Button
+    private lateinit var downloadSelectedButton: Button
 
     private var result: ScrapeResult? = null
     private var pageVisible = false
@@ -98,6 +104,9 @@ class MainActivity : AppCompatActivity() {
 
         scraper = WebScraper(webView) { msg -> status.text = msg }
         h6 = H6Collector(this)
+        project = ProjectStore.active(this)
+        projectButton = findViewById(R.id.btn_project)
+        projectButton.setOnClickListener { showProjectMenu(it) }
         setUpImages()
 
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -123,13 +132,15 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (pageVisible && webView.canGoBack()) webView.goBack()
-                else if (pageVisible) setPageVisible(false)
+                if ((pageVisible || projectMode) && webView.canGoBack()) webView.goBack()
+                else if (pageVisible && !projectMode) setPageVisible(false)
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         })
 
         if (savedInstanceState == null) {
+            val shared = intent?.action == Intent.ACTION_SEND || intent?.getBooleanExtra(EXTRA_SCRAPE_CHROME, false) == true
+            if (!shared) openProjectSite()
             handleIntent(intent)
             if (AppSettings.autoUpdateCheckDue(this)) Updater.check(this, manual = false)
         }
@@ -144,11 +155,100 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applySettings()
+        reloadProject()
+    }
+
+    // ---- Projects ----
+
+    /** Picks up changes made in the project editor (or a deleted project). */
+    private fun reloadProject() {
+        val previousId = project.id
+        project = ProjectStore.active(this)
+        projectButton.text = "▾  ${project.name}"
+        applyProjectMode()
+        imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
+        if (project.id != previousId) openProjectSite()
+    }
+
+    /** A project with a base URL gets a compact layout: no URL bar, action buttons or status line, and a large page view. */
+    private val projectMode get() = project.baseUrl.isNotBlank()
+
+    private fun applyProjectMode() {
+        val full = if (projectMode) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.url_row).visibility = full
+        findViewById<View>(R.id.action_row).visibility = full
+        status.visibility = full
+        selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
+        setPageVisible(projectMode || pageVisible)
+    }
+
+    private fun openProjectSite() {
+        val url = project.baseUrl
+        urlInput.setText(url)
+        if (url.isNotBlank()) startScrape(url)
+    }
+
+    private fun showProjectMenu(anchor: View) {
+        val projects = ProjectStore.all(this)
+        val popup = PopupMenu(this, anchor)
+        projects.forEachIndexed { i, p ->
+            popup.menu.add(0, i, i, if (p.id == project.id) "✓  ${p.name}" else "     ${p.name}")
+        }
+        val newId = projects.size
+        val editId = projects.size + 1
+        popup.menu.add(1, newId, newId, "+  New project…")
+        popup.menu.add(1, editId, editId, "✎  Edit “${project.name}”…")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                newId -> showNewProjectDialog()
+                editId -> editProject()
+                else -> switchProject(projects[item.itemId])
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun switchProject(p: Project) {
+        if (p.id == project.id) return
+        ProjectStore.setActive(this, p.id)
+        reloadProject()
+    }
+
+    private fun editProject() {
+        startActivity(Intent(this, ProjectActivity::class.java).putExtra(ProjectActivity.EXTRA_ID, project.id))
+    }
+
+    private fun showNewProjectDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_new_project, null)
+        val nameField = view.findViewById<TextInputEditText>(R.id.project_name)
+        val urlField = view.findViewById<TextInputEditText>(R.id.project_url)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("New project")
+            .setView(view)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", null)
+            .show()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val name = nameField.text.toString().trim()
+            val raw = urlField.text.toString().trim()
+            val url = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else CurrentPage.normalize(raw)
+            when {
+                name.isEmpty() -> nameField.error = "Give the project a name"
+                url == null -> urlField.error = "Enter a web address, e.g. https://example.com"
+                else -> {
+                    val p = Project(name = name, baseUrl = url)
+                    ProjectStore.save(this, p)
+                    dialog.dismiss()
+                    switchProject(p)
+                }
+            }
+        }
     }
 
     /** Re-reads Settings: which tabs, the selector field and the H6 buttons are shown. */
     private fun applySettings() {
-        selectorLayout.visibility = if (AppSettings.showSelector(this)) View.VISIBLE else View.GONE
+        selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
         h6Row.visibility = if (AppSettings.h6Enabled(this)) View.VISIBLE else View.GONE
 
         val wanted = AppSettings.visibleTabs(this)
@@ -161,19 +261,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setUpImages() {
-        val imageCount = findViewById<TextView>(R.id.image_count)
+        imageCount = findViewById(R.id.image_count)
+        selectAllButton = findViewById(R.id.btn_select_all)
+        downloadSelectedButton = findViewById(R.id.btn_download_selected)
         val sortButton = findViewById<Button>(R.id.btn_sort_images)
+        findViewById<Button>(R.id.btn_load_images).setOnClickListener {
+            if (scraper.currentUrl == null) Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show() else rescrape()
+        }
+        downloader = ImageDownloader(this, webView.settings.userAgentString)
         imageAdapter = ImageAdapter(
             this, webView.settings.userAgentString,
-            beforeDownload = { action ->
-                val needsPermission = Build.VERSION.SDK_INT < 29 &&
-                    checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-                if (needsPermission) {
-                    pendingDownload = action
-                    storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                } else action()
-            },
-            onProgress = { imageCount.text = it },
+            onDownload = { downloadImages(listOf(it)) },
+            onBlock = { blockImage(it) },
+            onChanged = { updateImageHeader() },
         )
         imageList.layoutManager = LinearLayoutManager(this)
         imageList.adapter = imageAdapter
@@ -189,6 +289,61 @@ class MainActivity : AppCompatActivity() {
             }
             popup.show()
         }
+        selectAllButton.setOnClickListener { imageAdapter.selectAll(!imageAdapter.allVisibleSelected) }
+        downloadSelectedButton.setOnClickListener { downloadImages(imageAdapter.selected) }
+        findViewById<Button>(R.id.btn_download_all).setOnClickListener {
+            val all = imageAdapter.visible
+            if (all.isEmpty()) return@setOnClickListener
+            MaterialAlertDialogBuilder(this)
+                .setMessage("Download all ${all.size} shown images to ${project.folderDescription}?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Download") { _, _ -> downloadImages(all) }
+                .show()
+        }
+    }
+
+    private fun updateImageHeader() {
+        imageCount.text = imageAdapter.summary()
+        val n = imageAdapter.selected.size
+        downloadSelectedButton.isEnabled = n > 0
+        downloadSelectedButton.text = if (n > 0) "Download selected ($n)" else "Download selected"
+        selectAllButton.text = if (imageAdapter.allVisibleSelected) "Select none" else "Select all"
+    }
+
+    private fun downloadImages(list: List<ImageAdapter.Image>) {
+        if (list.isEmpty()) return
+        val needsPermission = project.downloadFolderUri == null && Build.VERSION.SDK_INT < 29 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            pendingDownload = { downloadImages(list) }
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        downloader.download(
+            list, project, imageAdapter.referer, imageAdapter::mimeOf,
+            onStatus = { status.text = it },
+            onDone = { ok, failed ->
+                val where = project.folderDescription
+                status.text = when {
+                    project.downloadFolderUri == null && failed == 0 -> "Downloading $ok image${if (ok == 1) "" else "s"} to $where"
+                    failed == 0 -> "Saved $ok image${if (ok == 1) "" else "s"} to $where"
+                    else -> "Saved $ok, $failed failed ($where)"
+                }
+                Toast.makeText(this, status.text, Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+
+    private fun blockImage(img: ImageAdapter.Image) {
+        ProjectStore.block(this, project.id, img.src)
+        reloadProject()
+        com.google.android.material.snackbar.Snackbar
+            .make(imageList, "Image blocked in ${project.name}", com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+            .setAction("Undo") {
+                ProjectStore.unblock(this, project.id, listOf(img.src))
+                reloadProject()
+            }
+            .show()
     }
 
     private fun setUpH6Buttons() {
@@ -312,6 +467,7 @@ class MainActivity : AppCompatActivity() {
             showTab(if (hasSelector) ScrapeResult.Tab.SELECTED else currentTab() ?: ScrapeResult.Tab.SUMMARY)
         }.onFailure { e ->
             status.text = e.message ?: "Scrape failed"
+            if (projectMode) Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -326,7 +482,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         val tab = currentTab() ?: ScrapeResult.Tab.SUMMARY
-        val showImages = tab == ScrapeResult.Tab.IMAGES && result != null && imageAdapter.itemCount > 0
+        val showImages = tab == ScrapeResult.Tab.IMAGES && result != null
         imagePanel.visibility = if (showImages) View.VISIBLE else View.GONE
         textScroll.visibility = if (showImages) View.GONE else View.VISIBLE
         if (tab == ScrapeResult.Tab.H6_LIST) {
@@ -338,7 +494,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun selector(): String? =
-        if (!AppSettings.showSelector(this)) null
+        if (projectMode || !AppSettings.showSelector(this)) null
         else selectorInput.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun setBusy(busy: Boolean) {
@@ -346,10 +502,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setPageVisible(visible: Boolean) {
-        pageVisible = visible
+        if (!projectMode) pageVisible = visible
         val density = resources.displayMetrics.density
         webView.layoutParams = (webView.layoutParams as LinearLayout.LayoutParams).apply {
-            height = if (visible) (resources.displayMetrics.heightPixels * 0.45f).toInt() else (1 * density).toInt()
+            val share = if (projectMode) 0.55f else 0.45f
+            height = if (visible) (resources.displayMetrics.heightPixels * share).toInt() else (1 * density).toInt()
         }
         webView.visibility = if (visible) View.VISIBLE else View.INVISIBLE
         togglePageButton.setText(if (visible) R.string.hide_page else R.string.show_page)
@@ -362,6 +519,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         scraper.cancel()
         imageAdapter.shutdown()
+        downloader.shutdown()
         super.onDestroy()
     }
 

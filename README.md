@@ -34,6 +34,17 @@ Shows each image on the page as a thumbnail, with its real resolution (read from
 
 Build with `./gradlew assembleFullDebug` or `./gradlew assembleLiteDebug`.
 
+## Projects
+
+The button at the top left picks the active project or creates a new one. A project has a name and a base URL. When you open it, the app loads that site in a large page view and hides the URL bar, the action buttons and the status line, so there is more room for browsing. Tap **Load** on the Images tab to scrape the page as it is now. The built-in **Default** project has no base URL, so it shows the full controls for scraping one-off links.
+
+Each project keeps its own settings (edit them with **Edit “name”…** in the project menu):
+- **Blocked images.** Tap **Block** on an image and it stops showing in that project. Unblock images under Manage.
+- **Minimum file size** in KB and **minimum resolution** as total pixels, e.g. `800x600` or `480000`. Images below either minimum are hidden.
+- **Download folder.** Pick any folder, or use the default, Downloads/BrowserScrape/<project name>.
+
+On the Images tab, tick images and tap **Download selected**, or tap **Download all** to save every image that is shown.
+
 ## Settings
 
 The gear next to the URL field opens Settings:

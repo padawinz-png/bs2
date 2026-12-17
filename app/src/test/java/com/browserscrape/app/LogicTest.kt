@@ -1,0 +1,32 @@
+package com.browserscrape.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LogicTest {
+    @Test fun parsesResolutionMinimums() {
+        assertEquals(480_000L, Project.parsePixels("800x600"))
+        assertEquals(480_000L, Project.parsePixels("800 × 600"))
+        assertEquals(480_000L, Project.parsePixels(" 480000 "))
+        assertEquals(0L, Project.parsePixels(""))
+        assertNull(Project.parsePixels("big"))
+        assertNull(Project.parsePixels("800x"))
+    }
+
+    @Test fun comparesVersions() {
+        assertTrue(Updater.isNewer("0.6.0", "0.5.0"))
+        assertTrue(Updater.isNewer("0.10.0", "0.9.9"))
+        assertTrue(Updater.isNewer("1.0", "0.9.9"))
+        assertFalse(Updater.isNewer("0.5.0", "0.5.0"))
+        assertFalse(Updater.isNewer("0.4.9", "0.5.0"))
+    }
+
+    @Test fun normalizesAddressBarText() {
+        assertEquals("https://example.com/a", CurrentPage.normalize("example.com/a"))
+        assertNull(CurrentPage.normalize("cheap flights"))
+        assertEquals("http://x.org", CurrentPage.normalize("http://x.org"))
+    }
+}

@@ -1,0 +1,140 @@
+package com.browserscrape.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.documentfile.provider.DocumentFile
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+
+/** Edits one project: name, base URL, image filters, blocked images and download folder. Saves on leaving. */
+class ProjectActivity : AppCompatActivity() {
+
+    private lateinit var project: Project
+    private lateinit var name: TextInputEditText
+    private lateinit var baseUrl: TextInputEditText
+    private lateinit var minKb: TextInputEditText
+    private lateinit var minRes: TextInputEditText
+    private lateinit var minResLayout: TextInputLayout
+    private lateinit var blockedCount: TextView
+    private lateinit var folder: TextView
+    private var deleted = false
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        contentResolver.takePersistableUriPermission(
+            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        )
+        val label = DocumentFile.fromTreeUri(this, uri)?.name ?: uri.lastPathSegment ?: "Chosen folder"
+        val pretty = uri.lastPathSegment?.substringAfter(':')?.takeIf { it.isNotBlank() } ?: label
+        project = project.copy(downloadFolderUri = uri.toString(), downloadFolderLabel = pretty)
+        showFolder()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_project)
+        findViewById<View>(R.id.root).padForSystemBars()
+
+        val id = intent.getStringExtra(EXTRA_ID)
+        project = id?.let { ProjectStore.get(this, it) } ?: run { finish(); return }
+
+        findViewById<MaterialToolbar>(R.id.toolbar).apply {
+            setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
+            setNavigationOnClickListener { finish() }
+        }
+        name = findViewById(R.id.name)
+        baseUrl = findViewById(R.id.base_url)
+        minKb = findViewById(R.id.min_kb)
+        minRes = findViewById(R.id.min_res)
+        minResLayout = findViewById(R.id.min_res_layout)
+        blockedCount = findViewById(R.id.blocked_count)
+        folder = findViewById(R.id.folder)
+
+        name.setText(project.name)
+        baseUrl.setText(project.baseUrl)
+        if (project.minBytes > 0) minKb.setText((project.minBytes / 1024).toString())
+        minRes.setText(project.minResolutionText)
+        showBlocked()
+        showFolder()
+
+        findViewById<Button>(R.id.btn_manage_blocked).setOnClickListener { manageBlocked() }
+        findViewById<Button>(R.id.btn_choose_folder).setOnClickListener { pickFolder.launch(null) }
+        findViewById<Button>(R.id.btn_default_folder).setOnClickListener {
+            project = project.copy(downloadFolderUri = null, downloadFolderLabel = null)
+            showFolder()
+        }
+        findViewById<Button>(R.id.btn_delete).setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setMessage("Delete the project “${project.name}”? Its filters and blocked images are removed. Downloaded files stay.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete") { _, _ ->
+                    deleted = true
+                    ProjectStore.delete(this, project.id)
+                    finish()
+                }
+                .show()
+        }
+    }
+
+    private fun showBlocked() {
+        val n = project.blockedImages.size
+        blockedCount.text = if (n == 0) "No blocked images" else "$n blocked image${if (n == 1) "" else "s"}"
+    }
+
+    private fun showFolder() {
+        folder.text = project.folderDescription
+    }
+
+    private fun manageBlocked() {
+        val items = project.blockedImages.toList()
+        if (items.isEmpty()) {
+            Toast.makeText(this, "Block images from the Images tab", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val checked = BooleanArray(items.size)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Tick images to unblock")
+            .setMultiChoiceItems(items.map { it.substringAfterLast('/').take(60).ifEmpty { it } }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+            .setNeutralButton("Unblock all") { _, _ -> project = project.copy(blockedImages = emptySet()); showBlocked() }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unblock") { _, _ ->
+                project = project.copy(blockedImages = project.blockedImages - items.filterIndexed { i, _ -> checked[i] }.toSet())
+                showBlocked()
+            }
+            .show()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (!deleted) save()
+    }
+
+    private fun save() {
+        val pixels = Project.parsePixels(minRes.text.toString())
+        minResLayout.error = if (pixels == null) "Use a form like 800x600 or a number of pixels" else null
+        val url = baseUrl.text.toString().trim().let { if (it.isEmpty() || it.startsWith("http")) it else CurrentPage.normalize(it) ?: it }
+        project = project.copy(
+            name = name.text.toString().trim().ifEmpty { project.name },
+            baseUrl = url,
+            minBytes = (minKb.text.toString().trim().toLongOrNull() ?: 0) * 1024,
+            minPixels = pixels ?: project.minPixels,
+            minResolutionText = if (pixels != null) minRes.text.toString().trim() else project.minResolutionText,
+        )
+        ProjectStore.save(this, project)
+    }
+
+    companion object {
+        const val EXTRA_ID = "project_id"
+    }
+}
