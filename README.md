@@ -43,6 +43,8 @@ Each project keeps its own settings (edit them with **Edit “name”…** in th
 - **Minimum file size** in KB and **minimum resolution** as total pixels, e.g. `800x600` or `480000`. Images below either minimum are hidden.
 - **Download folder.** Pick any folder, or use the default, Downloads/BrowserScrape/<project name>.
 
+The arrow at the right of the tab bar expands the bottom panel to full screen; tap it again (or Back) to return. Each project shows its site's favicon once the site has loaded.
+
 On the Images tab, tick images and tap **Download selected**, or tap **Download all** to save every image that is shown.
 
 ## Settings

@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     private var collectH6AfterScrape = false
     private var pendingDownload: (() -> Unit)? = null
     private var shownTabs: List<ScrapeResult.Tab> = emptyList()
+    private var expanded = false
 
     private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         val action = pendingDownload
@@ -108,6 +109,10 @@ class MainActivity : AppCompatActivity() {
         projectButton = findViewById(R.id.btn_project)
         projectButton.setOnClickListener { showProjectMenu(it) }
         setUpImages()
+        findViewById<View>(R.id.btn_expand).setOnClickListener { setExpanded(!expanded) }
+        webView.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onReceivedIcon(view: WebView, icon: android.graphics.Bitmap) = saveFavicon(view.url, icon)
+        }
 
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) = render()
@@ -132,7 +137,8 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if ((pageVisible || projectMode) && webView.canGoBack()) webView.goBack()
+                if (expanded) setExpanded(false)
+                else if ((pageVisible || projectMode) && webView.canGoBack()) webView.goBack()
                 else if (pageVisible && !projectMode) setPageVisible(false)
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
@@ -165,6 +171,10 @@ class MainActivity : AppCompatActivity() {
         val previousId = project.id
         project = ProjectStore.active(this)
         projectButton.text = "▾  ${project.name}"
+        (projectButton as com.google.android.material.button.MaterialButton).apply {
+            icon = ProjectIcons.drawable(this@MainActivity, project.id)
+            iconTint = null
+        }
         applyProjectMode()
         imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
         if (project.id != previousId) openProjectSite()
@@ -173,7 +183,38 @@ class MainActivity : AppCompatActivity() {
     /** A project with a base URL gets a compact layout: no URL bar, action buttons or status line, and a large page view. */
     private val projectMode get() = project.baseUrl.isNotBlank()
 
+    /** Saves the favicon when the page belongs to the active project's site. */
+    private fun saveFavicon(pageUrl: String?, icon: android.graphics.Bitmap) {
+        if (!projectMode || pageUrl == null) return
+        val siteHost = android.net.Uri.parse(project.baseUrl).host?.removePrefix("www.") ?: return
+        val pageHost = android.net.Uri.parse(pageUrl).host?.removePrefix("www.") ?: return
+        if (pageHost != siteHost && !pageHost.endsWith(".$siteHost")) return
+        val hadIcon = (projectButton as com.google.android.material.button.MaterialButton).icon != null
+        ProjectIcons.save(this, project.id, icon)
+        if (!hadIcon) reloadProject()
+    }
+
+    /** Full-screen bottom panel: hides everything above the tabs (the page keeps loading in the background). */
+    private fun setExpanded(on: Boolean) {
+        expanded = on
+        findViewById<android.widget.ImageButton>(R.id.btn_expand).apply {
+            setImageResource(if (on) R.drawable.ic_expand_more else R.drawable.ic_expand_less)
+            contentDescription = if (on) "Exit full screen" else "Expand to full screen"
+        }
+        if (on) {
+            listOf(R.id.project_row, R.id.url_row, R.id.action_row, R.id.selector_layout, R.id.h6_row, R.id.status)
+                .forEach { findViewById<View>(it).visibility = View.GONE }
+            webView.layoutParams = (webView.layoutParams as LinearLayout.LayoutParams).apply { height = 1 }
+            webView.visibility = View.INVISIBLE
+        } else {
+            findViewById<View>(R.id.project_row).visibility = View.VISIBLE
+            applySettings()
+            applyProjectMode()
+        }
+    }
+
     private fun applyProjectMode() {
+        if (expanded) return
         val full = if (projectMode) View.GONE else View.VISIBLE
         findViewById<View>(R.id.url_row).visibility = full
         findViewById<View>(R.id.action_row).visibility = full
@@ -192,8 +233,10 @@ class MainActivity : AppCompatActivity() {
         val projects = ProjectStore.all(this)
         val popup = PopupMenu(this, anchor)
         projects.forEachIndexed { i, p ->
-            popup.menu.add(0, i, i, if (p.id == project.id) "✓  ${p.name}" else "     ${p.name}")
+            popup.menu.add(0, i, i, if (p.id == project.id) "${p.name}  ✓" else p.name)
+                .setIcon(ProjectIcons.drawable(this, p.id, 24))
         }
+        if (Build.VERSION.SDK_INT >= 29) popup.setForceShowIcon(true)
         val newId = projects.size
         val editId = projects.size + 1
         popup.menu.add(1, newId, newId, "+  New project…")
@@ -248,9 +291,13 @@ class MainActivity : AppCompatActivity() {
 
     /** Re-reads Settings: which tabs, the selector field and the H6 buttons are shown. */
     private fun applySettings() {
+        if (expanded) { applyTabs(); return }
         selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
         h6Row.visibility = if (AppSettings.h6Enabled(this)) View.VISIBLE else View.GONE
+        applyTabs()
+    }
 
+    private fun applyTabs() {
         val wanted = AppSettings.visibleTabs(this)
         if (wanted == shownTabs) return
         val current = currentTab()

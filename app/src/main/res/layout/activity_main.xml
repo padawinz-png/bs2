@@ -8,6 +8,7 @@
     android:paddingHorizontal="12dp">
 
     <LinearLayout
+        android:id="@+id/project_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -163,11 +164,26 @@
         android:layout_height="1dp"
         android:visibility="invisible" />
 
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tabs"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:tabMode="scrollable" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tabs"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            app:tabMode="scrollable" />
+        <ImageButton
+            android:id="@+id/btn_expand"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Expand to full screen"
+            android:src="@drawable/ic_expand_less"
+            app:tint="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"

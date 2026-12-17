@@ -103,6 +103,7 @@ object ProjectStore {
     }
 
     fun delete(c: Context, id: String) {
+        ProjectIcons.delete(c, id)
         val remaining = all(c).filterNot { it.id == id }
         saveAll(c, remaining)
         if (prefs(c).getString(KEY_ACTIVE, null) == id) prefs(c).edit().remove(KEY_ACTIVE).apply()
