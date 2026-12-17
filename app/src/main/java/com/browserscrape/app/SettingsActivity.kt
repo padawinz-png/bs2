@@ -57,6 +57,18 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            findPreference<Preference>("clear_cache")?.setOnPreferenceClickListener { pref ->
+                val before = cacheBytes()
+                // Page cache (images, scripts) and the app's temporary files: exports and update downloads.
+                android.webkit.WebView(requireContext()).apply { clearCache(true); destroy() }
+                requireContext().cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                requireContext().codeCacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                val freed = (before - cacheBytes()).coerceAtLeast(0)
+                android.widget.Toast.makeText(requireContext(), "Cleared ${formatSize(freed)}", android.widget.Toast.LENGTH_SHORT).show()
+                showCacheSize(pref)
+                true
+            }
+
             findPreference<Preference>("check_updates")?.apply {
                 summary = "Installed version ${BuildConfig.VERSION_NAME}" +
                     if (BuildConfig.CHROME_TRACKING) " (full)" else " (lite)"
@@ -67,8 +79,24 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
+        private fun cacheBytes(): Long {
+            val c = requireContext()
+            return listOf(c.cacheDir, c.codeCacheDir).sumOf { dir -> dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+        }
+
+        private fun formatSize(bytes: Long) = when {
+            bytes >= 1024L * 1024 -> String.format("%.1f MB", bytes / 1048576.0)
+            bytes >= 1024 -> "${bytes / 1024} KB"
+            else -> "$bytes B"
+        }
+
+        private fun showCacheSize(pref: Preference) {
+            pref.summary = "Using ${formatSize(cacheBytes())}. Removes cached pages and temporary files. Keeps your projects, sign-ins and downloaded images."
+        }
+
         override fun onResume() {
             super.onResume()
+            findPreference<Preference>("clear_cache")?.let(::showCacheSize)
             findPreference<Preference>("chrome_tracking")?.summary =
                 if (ChromeWatcherService.isEnabled(requireContext())) "On. Tap to change in Accessibility settings."
                 else "Off. Tap to turn on in Accessibility settings, so “Use Chrome page” and the Quick Settings tile work."

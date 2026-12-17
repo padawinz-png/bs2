@@ -10,7 +10,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.TextView
@@ -26,9 +25,8 @@ import java.util.concurrent.Executors
 class ImageAdapter(
     context: Context,
     private val userAgent: String,
-    private val onDownload: (Image) -> Unit,
     private val onBlock: (Image) -> Unit,
-    private val onRemove: (Image) -> Unit,
+    private val onOpen: (Image) -> Unit,
     /** Called when the header text or the selection changes. */
     private val onChanged: () -> Unit,
 ) : RecyclerView.Adapter<ImageAdapter.Holder>() {
@@ -68,7 +66,7 @@ class ImageAdapter(
     private val inFlight = HashSet<String>()
     private val pool = Executors.newFixedThreadPool(4)
     private val main = Handler(Looper.getMainLooper())
-    private val thumbPx = (80 * context.resources.displayMetrics.density).toInt()
+    private val thumbPx = (140 * context.resources.displayMetrics.density).toInt()
     private val refreshRunnable = Runnable { refresh() }
 
     /** The images currently shown, in display order. */
@@ -99,11 +97,12 @@ class ImageAdapter(
         refresh()
     }
 
-    /** Takes one image off the list (not permanent, unlike Block). */
-    fun remove(img: Image) {
-        removedSrcs += img.src
-        selectedSrcs -= img.src
-        pageOrder = pageOrder.filterNot { it.src == img.src }
+    /** Takes the ticked images off the list (not permanent, unlike Block). */
+    fun removeSelected() {
+        val gone = selected.map { it.src }.toSet()
+        removedSrcs += gone
+        selectedSrcs.clear()
+        pageOrder = pageOrder.filterNot { it.src in gone }
         refresh()
     }
 
@@ -206,19 +205,17 @@ class ImageAdapter(
 
     override fun onBindViewHolder(h: Holder, position: Int) {
         val img = images[position]
-        h.alt.text = img.alt.ifBlank { "(no alt text)" }
-        h.src.text = img.src
-        h.download.setOnClickListener { onDownload(img) }
         h.block.setOnClickListener { onBlock(img) }
         h.block.visibility = if (meetsLimits(img)) View.GONE else View.VISIBLE
-        h.remove.setOnClickListener { onRemove(img) }
+
         h.select.setOnCheckedChangeListener(null)
         h.select.isChecked = img.src in selectedSrcs
         h.select.setOnCheckedChangeListener { _, on ->
             if (on) selectedSrcs += img.src else selectedSrcs -= img.src
             onChanged()
         }
-        h.itemView.setOnClickListener { h.select.toggle() }
+        h.thumb.setOnClickListener { onOpen(img) }
+        h.thumb.setOnLongClickListener { h.select.toggle(); true }
 
         val info = infos[img.src]
         val bmp = thumbs.get(img.src)
@@ -313,11 +310,8 @@ class ImageAdapter(
         val thumbLabel: TextView = v.findViewById(R.id.thumb_label)
         val resolution: TextView = v.findViewById(R.id.resolution)
         val details: TextView = v.findViewById(R.id.details)
-        val alt: TextView = v.findViewById(R.id.alt)
-        val src: TextView = v.findViewById(R.id.src)
-        val download: Button = v.findViewById(R.id.download)
-        val block: Button = v.findViewById(R.id.block)
-        val remove: Button = v.findViewById(R.id.remove)
+        val block: View = v.findViewById(R.id.block)
+
     }
 
     companion object {

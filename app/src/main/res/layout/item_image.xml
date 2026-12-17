@@ -1,20 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- One cell of the Images grid: square thumbnail with a checkbox and Block button, then resolution and size. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingVertical="6dp">
+    android:orientation="vertical"
+    android:padding="3dp">
 
-    <CheckBox
-        android:id="@+id/select"
-        android:layout_width="wrap_content"
+    <com.browserscrape.app.SquareFrameLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minWidth="40dp" />
-
-    <FrameLayout
-        android:layout_width="80dp"
-        android:layout_height="80dp"
         android:background="#22888888">
         <ImageView
             android:id="@+id/thumb"
@@ -28,61 +23,38 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:textAppearance="?attr/textAppearanceLabelSmall" />
-    </FrameLayout>
-
-    <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
-        <TextView
-            android:id="@+id/resolution"
+        <CheckBox
+            android:id="@+id/select"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceTitleSmall" />
-        <TextView
-            android:id="@+id/details"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceBodySmall" />
-        <TextView
-            android:id="@+id/alt"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textAppearance="?attr/textAppearanceBodySmall" />
-        <TextView
-            android:id="@+id/src"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="middle"
-            android:singleLine="true"
-            android:textAppearance="?attr/textAppearanceLabelSmall" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-        <Button
-            android:id="@+id/download"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Download" />
-        <Button
-            android:id="@+id/remove"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Remove" />
-        <Button
+            android:layout_gravity="top|start"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
+        <ImageButton
             android:id="@+id/block"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Block" />
-    </LinearLayout>
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="4dp"
+            android:background="@drawable/bg_icon_chip"
+            android:contentDescription="Block this image"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_block"
+            app:tint="#CC333333" />
+    </com.browserscrape.app.SquareFrameLayout>
+
+    <TextView
+        android:id="@+id/resolution"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:singleLine="true"
+        android:textAppearance="?attr/textAppearanceLabelMedium" />
+    <TextView
+        android:id="@+id/details"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:singleLine="true"
+        android:textAppearance="?attr/textAppearanceLabelSmall" />
 </LinearLayout>

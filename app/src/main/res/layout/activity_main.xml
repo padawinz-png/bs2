@@ -23,6 +23,12 @@
             android:gravity="start|center_vertical"
             android:maxLines="1"
             android:text="Project" />
+        <Button
+            android:id="@+id/btn_top_load"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Load" />
         <ImageButton
             android:id="@+id/btn_pick"
             android:layout_width="48dp"
@@ -247,6 +253,14 @@
             android:layout_weight="1"
             app:tabMode="scrollable" />
         <ImageButton
+            android:id="@+id/btn_collapse"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Show only the tabs"
+            android:src="@drawable/ic_expand_more"
+            app:tint="?attr/colorOnSurfaceVariant" />
+        <ImageButton
             android:id="@+id/btn_expand"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -338,6 +352,14 @@
                         android:layout_marginStart="6dp"
                         android:enabled="false"
                         android:text="Download selected" />
+                    <Button
+                        android:id="@+id/btn_remove_selected"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:enabled="false"
+                        android:text="Remove selected" />
                     <Button
                         android:id="@+id/btn_download_all"
                         style="@style/Widget.Material3.Button.OutlinedButton"

@@ -21,7 +21,7 @@ Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages s
 
 ## Images tab
 
-Shows each image on the page as a thumbnail, with its real resolution (read from the image file), file type and size, and a **Download** button that saves the full image to Downloads/BrowserScrape. **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
+Shows the page's images as a grid of thumbnails, each with its real resolution (read from the image file), file type and size. Tap a thumbnail to see the image full size (pinch to zoom). Tick images (or long-press a thumbnail) to download or remove them; the ⊘ button blocks one. **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
 
 ## H6 title list
 
@@ -43,7 +43,7 @@ Each project keeps its own settings (edit them with **Edit “name”…** in th
 - **Minimum file size** in KB and **minimum resolution** as total pixels, e.g. `800x600` or `480000`. Images below either minimum are hidden.
 - **Download folder.** Pick any folder, or use the default, Downloads/BrowserScrape/<project name>.
 
-At the right of the tab bar, the single arrow makes the bottom panel tall enough for two image previews, and the triple arrow makes it full screen; tap again (or Back) to return. On the Images tab, **Load** scrapes the page as it is now and adds new images below the ones already listed. **Remove** takes one image off the list (Load won't bring it back until you tap **Clear**, which empties the list). **Block** hides an image in the project for good; it isn't shown on images that already meet the project's size or resolution minimums. Each project shows its site's favicon once the site has loaded.
+At the right of the tab bar, the down arrow shrinks the bottom panel to just the tab row (largest page view), the up arrow makes it tall enough for two rows of images, and the triple arrow makes it full screen; tap the highlighted arrow again (or Back) to return. The **Load** button at the very top does the same as Load on the Images tab. On the Images tab, **Load** scrapes the page as it is now and adds new images below the ones already listed. **Remove selected** takes the ticked images off the list (Load won't bring them back until you tap **Clear**, which empties the list). **Block** hides an image in the project for good; it isn't shown on images that already meet the project's size or resolution minimums. Each project shows its site's favicon once the site has loaded.
 
 On the Images tab, tick images and tap **Download selected**, or tap **Download all** to save every image that is shown.
 
@@ -62,6 +62,7 @@ The gear next to the URL field opens Settings:
 - turn the CSS selector field and the H6 collector on or off
 - tick which tabs appear in the tab bar
 - (full edition) turn Chrome tracking on
+- clear the cache (cached pages and temporary files; projects, sign-ins and downloads are kept)
 - check for updates, or let the app check automatically once a day
 
 ## Updates

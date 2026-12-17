@@ -25,6 +25,13 @@
             app:title="Chrome page tracker" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="Storage" app:iconSpaceReserved="false">
+        <Preference
+            app:key="clear_cache"
+            app:iconSpaceReserved="false"
+            app:title="Clear cache" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="Updates" app:iconSpaceReserved="false">
         <Preference
             app:key="check_updates"

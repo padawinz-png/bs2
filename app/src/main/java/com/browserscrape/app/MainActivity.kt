@@ -18,7 +18,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -115,9 +114,13 @@ class MainActivity : AppCompatActivity() {
         projectButton.setOnClickListener { showProjectMenu(it) }
         setUpImages()
         setUpPicker()
-        findViewById<View>(R.id.btn_expand).setOnClickListener {
-            setPanel(if (panel == Panel.NORMAL) Panel.TALL else Panel.NORMAL)
+        findViewById<View>(R.id.btn_collapse).setOnClickListener {
+            setPanel(if (panel == Panel.MIN) Panel.NORMAL else Panel.MIN)
         }
+        findViewById<View>(R.id.btn_expand).setOnClickListener {
+            setPanel(if (panel == Panel.TALL) Panel.NORMAL else Panel.TALL)
+        }
+        findViewById<View>(R.id.btn_top_load).setOnClickListener { loadImages() }
         findViewById<View>(R.id.btn_fullscreen).setOnClickListener {
             setPanel(if (panel == Panel.FULL) Panel.NORMAL else Panel.FULL)
         }
@@ -207,16 +210,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** How much room the bottom panel (tabs and results) gets. */
-    private enum class Panel { NORMAL, TALL, FULL }
+    private enum class Panel { MIN, NORMAL, TALL, FULL }
 
     private fun setPanel(p: Panel) {
         panel = p
         if (p == Panel.FULL && pickMode) setPickMode(false)
-        findViewById<android.widget.ImageButton>(R.id.btn_expand).apply {
-            val up = p == Panel.NORMAL
-            setImageResource(if (up) R.drawable.ic_expand_less else R.drawable.ic_expand_more)
-            contentDescription = if (up) "Make the bottom panel taller" else "Make the bottom panel smaller"
+        // The active size's arrow is highlighted; tapping it again goes back to the normal split.
+        fun tint(id: Int, active: Boolean) {
+            findViewById<android.widget.ImageButton>(id).imageTintList = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(
+                    webView, if (active) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
+                )
+            )
         }
+        tint(R.id.btn_collapse, p == Panel.MIN)
+        tint(R.id.btn_expand, p == Panel.TALL)
+        tint(R.id.btn_fullscreen, p == Panel.FULL)
         findViewById<android.widget.ImageButton>(R.id.btn_fullscreen).apply {
             setImageResource(if (p == Panel.FULL) R.drawable.ic_fullscreen_down else R.drawable.ic_fullscreen_up)
             contentDescription = if (p == Panel.FULL) "Exit full screen" else "Full screen"
@@ -234,17 +243,22 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Splits the screen between the page view and the bottom panel.
-     * NORMAL: large page view. TALL: bottom panel just tall enough for two image rows. FULL: bottom panel only.
+     * MIN: only the tab row below the page. NORMAL: large page view.
+     * TALL: bottom panel just tall enough for two rows of images. FULL: bottom panel only.
      */
     private fun layoutPanels() {
         val bottom = findViewById<View>(R.id.bottom_panel)
-        val pageShown = panel != Panel.FULL && (projectMode || pageVisible)
+        val pageShown = panel != Panel.FULL && (projectMode || pageVisible || panel == Panel.MIN)
         val webParams = webView.layoutParams as LinearLayout.LayoutParams
         val bottomParams = bottom.layoutParams as LinearLayout.LayoutParams
         when {
             !pageShown -> {
                 webParams.height = 1; webParams.weight = 0f
                 bottomParams.height = 0; bottomParams.weight = 1f
+            }
+            panel == Panel.MIN -> {
+                webParams.height = 0; webParams.weight = 1f
+                bottomParams.height = 0; bottomParams.weight = 0f
             }
             panel == Panel.TALL -> {
                 webParams.height = 0; webParams.weight = 1f
@@ -258,6 +272,7 @@ class MainActivity : AppCompatActivity() {
         }
         webView.layoutParams = webParams
         bottom.layoutParams = bottomParams
+        bottom.visibility = if (panel == Panel.MIN && pageShown) View.GONE else View.VISIBLE
         webView.visibility = if (pageShown) View.VISIBLE else View.INVISIBLE
     }
 
@@ -370,19 +385,17 @@ class MainActivity : AppCompatActivity() {
         selectAllButton = findViewById(R.id.btn_select_all)
         downloadSelectedButton = findViewById(R.id.btn_download_selected)
         val sortButton = findViewById<Button>(R.id.btn_sort_images)
-        findViewById<Button>(R.id.btn_load_images).setOnClickListener {
-            if (scraper.currentUrl == null) Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
-            else { mergeImagesOnNextResult = true; rescrape() }
-        }
+        findViewById<Button>(R.id.btn_load_images).setOnClickListener { loadImages() }
         downloader = ImageDownloader(this, webView.settings.userAgentString)
         imageAdapter = ImageAdapter(
             this, webView.settings.userAgentString,
-            onDownload = { downloadImages(listOf(it)) },
             onBlock = { blockImage(it) },
-            onRemove = { imageAdapter.remove(it) },
+            onOpen = { ImageViewer.show(this, it.src, imageAdapter.referer) },
             onChanged = { updateImageHeader() },
         )
-        imageList.layoutManager = LinearLayoutManager(this)
+        // Grid: as many ~120dp columns as fit, at least 3.
+        val columns = maxOf(3, (resources.displayMetrics.widthPixels / resources.displayMetrics.density / 120).toInt())
+        imageList.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, columns)
         imageList.adapter = imageAdapter
         sortButton.setOnClickListener { anchor ->
             val popup = PopupMenu(this, anchor)
@@ -399,6 +412,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_clear_images).setOnClickListener { imageAdapter.clear() }
         selectAllButton.setOnClickListener { imageAdapter.selectAll(!imageAdapter.allVisibleSelected) }
         downloadSelectedButton.setOnClickListener { downloadImages(imageAdapter.selected) }
+        findViewById<Button>(R.id.btn_remove_selected).setOnClickListener { imageAdapter.removeSelected() }
         findViewById<Button>(R.id.btn_download_all).setOnClickListener {
             val all = imageAdapter.visible
             if (all.isEmpty()) return@setOnClickListener
@@ -410,11 +424,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Scrapes the page as it is now, keeping the images already listed and adding new ones below. */
+    private fun loadImages() {
+        if (scraper.currentUrl == null) Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
+        else { mergeImagesOnNextResult = true; rescrape() }
+    }
+
     private fun updateImageHeader() {
         val n = imageAdapter.selected.size
         downloadSelectedButton.isEnabled = n > 0
         downloadSelectedButton.text = if (n > 0) "Download selected ($n)" else "Download selected"
         selectAllButton.text = if (imageAdapter.allVisibleSelected) "Select none" else "Select all"
+        findViewById<Button>(R.id.btn_remove_selected).apply {
+            isEnabled = n > 0
+            text = if (n > 0) "Remove selected ($n)" else "Remove selected"
+        }
     }
 
     private fun downloadImages(list: List<ImageAdapter.Image>) {
