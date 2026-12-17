@@ -19,6 +19,17 @@ Type a **CSS selector** (e.g. `.price`, `h2 a`, `table.results td`) to pull just
 **Show page** reveals the loaded page so you can sign in, scroll, accept cookies or click "load more", then **Re-scrape view** scrapes it as it is now.
 Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages sign in once via **Show page** (cookies are kept).
 
+## H6 title list
+
+**Collect H6** scrapes the page as it is now and adds every H6 heading to a running list, in the order they appear on the page. Press it again after scrolling or loading more (via **Show page**), and only titles not already in the list are added at the bottom. The list is kept between app launches. **Export H6** saves it as a CSV file (number, title, page URL, time) wherever you choose; **Clear** empties it.
+
+## Editions
+
+- **full**: everything, including Chrome tracking (accessibility service + Quick Settings tile).
+- **lite**: share-only, no accessibility service. Use this if Play Protect blocks the full APK.
+
+Build with `./gradlew assembleFullDebug` or `./gradlew assembleLiteDebug`.
+
 ## Export
 
 ⋮ menu: **Share as JSON** (everything), **Share as CSV** (links, images, selector matches, one file per table), **Copy this tab**.

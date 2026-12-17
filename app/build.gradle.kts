@@ -11,8 +11,24 @@ android {
         applicationId = "com.browserscrape.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    buildFeatures { buildConfig = true }
+
+    // "full" includes Chrome tracking (accessibility service + Quick Settings tile).
+    // "lite" is share-only and has no accessibility service, which Play Protect is less likely to block.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            buildConfigField("boolean", "CHROME_TRACKING", "true")
+        }
+        create("lite") {
+            dimension = "edition"
+            buildConfigField("boolean", "CHROME_TRACKING", "false")
+        }
     }
 
     buildTypes {

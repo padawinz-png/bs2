@@ -15,12 +15,13 @@ class ScrapeResult(val json: JSONObject) {
     private val selected: JSONArray? get() = json.optJSONArray("selected")
 
     enum class Tab(val label: String) {
-        SUMMARY("Summary"), SELECTED("Selector"), TEXT("Text"), LINKS("Links"),
+        SUMMARY("Summary"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"), LINKS("Links"),
         IMAGES("Images"), HEADINGS("Headings"), TABLES("Tables"), JSON("JSON")
     }
 
     fun format(tab: Tab): String = when (tab) {
         Tab.SUMMARY -> summary()
+        Tab.H6_LIST -> "" // shown by MainActivity from H6Collector
         Tab.SELECTED -> selectedText()
         Tab.TEXT -> json.optString("text").ifBlank { "(no text)" } +
             if (json.optBoolean("textTruncated")) "\n\n…(truncated)" else ""
@@ -30,6 +31,12 @@ class ScrapeResult(val json: JSONObject) {
         Tab.TABLES -> tablesText()
         Tab.JSON -> json.toString(2).let { if (it.length > DISPLAY_LIMIT) it.take(DISPLAY_LIMIT) + "\n…(use Share as JSON for the full file)" else it }
     }
+
+    /** H6 heading texts in the order they appear on the page. */
+    fun h6Titles(): List<String> = (0 until headings.length())
+        .map { headings.getJSONObject(it) }
+        .filter { it.optInt("level") == 6 }
+        .map { it.optString("text") }
 
     private fun summary(): String {
         val meta = json.optJSONObject("meta")

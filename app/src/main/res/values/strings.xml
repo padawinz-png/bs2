@@ -14,4 +14,7 @@
     <string name="enable_tracker">Turn on Chrome tracking</string>
     <string name="tracker_off">To scrape the Chrome page without sharing, turn on the Chrome page tracker in Accessibility settings. Or just use Share › BrowserScrape in Chrome.</string>
     <string name="empty_state">Open a page in Chrome, tap Share, and pick BrowserScrape. Or paste a URL above.</string>
+    <string name="collect_h6">Collect H6</string>
+    <string name="export_h6">Export H6</string>
+    <string name="clear_h6">Clear</string>
 </resources>

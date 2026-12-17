@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.tabs.TabLayout
@@ -34,6 +35,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scraper: WebScraper
 
     private var result: ScrapeResult? = null
+    private lateinit var h6: H6Collector
+    private var collectH6AfterScrape = false
+
+    private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            contentResolver.openOutputStream(uri)!!.bufferedWriter().use { it.write(h6.csv()) }
+        }.onSuccess {
+            Toast.makeText(this, "Saved ${h6.items.size} H6 titles", Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            status.text = "Could not save file: ${it.message}"
+        }
+    }
     private var pageVisible = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +66,23 @@ class MainActivity : AppCompatActivity() {
         togglePageButton = findViewById(R.id.btn_toggle_page)
 
         scraper = WebScraper(webView) { msg -> status.text = msg }
+        h6 = H6Collector(this)
+
+        if (!BuildConfig.CHROME_TRACKING) findViewById<View>(R.id.btn_chrome).visibility = View.GONE
+
+        findViewById<Button>(R.id.btn_collect_h6).setOnClickListener { collectH6() }
+        findViewById<Button>(R.id.btn_export_h6).setOnClickListener {
+            if (h6.items.isEmpty()) status.text = "No H6 titles to export yet."
+            else saveH6File.launch("h6-titles-${java.text.SimpleDateFormat("yyyy-MM-dd_HHmm", java.util.Locale.US).format(java.util.Date())}.csv")
+        }
+        findViewById<Button>(R.id.btn_clear_h6).setOnClickListener {
+            if (h6.items.isEmpty()) return@setOnClickListener
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setMessage("Clear all ${h6.items.size} collected H6 titles?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear") { _, _ -> h6.clear(); showTab(ScrapeResult.Tab.H6_LIST) }
+                .show()
+        }
 
         ScrapeResult.Tab.entries.forEach { tabs.addTab(tabs.newTab().setText(it.label).setTag(it)) }
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
@@ -90,7 +121,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        trackerBanner.visibility = if (ChromeWatcherService.isEnabled(this)) View.GONE else View.VISIBLE
+        trackerBanner.visibility =
+            if (!BuildConfig.CHROME_TRACKING || ChromeWatcherService.isEnabled(this)) View.GONE else View.VISIBLE
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -141,6 +173,21 @@ class MainActivity : AppCompatActivity() {
         scraper.load(url, selector(), ::onScraped)
     }
 
+    /** Re-scrape the page as it is now and append any new H6 titles to the list. */
+    private fun collectH6() {
+        if (scraper.currentUrl == null) {
+            status.text = "Scrape a page first, then tap Collect H6."
+            return
+        }
+        collectH6AfterScrape = true
+        rescrape()
+    }
+
+    private fun showTab(tab: ScrapeResult.Tab) {
+        val t = tabs.getTabAt(tab.ordinal)
+        if (t?.isSelected == true) render() else t?.select()
+    }
+
     private fun rescrape() {
         setBusy(true)
         scraper.scrapeCurrent(selector(), ::onScraped)
@@ -149,22 +196,34 @@ class MainActivity : AppCompatActivity() {
     private fun onScraped(r: Result<org.json.JSONObject>) {
         setBusy(false)
         rescrapeButton.isEnabled = true
+        val collecting = collectH6AfterScrape
+        collectH6AfterScrape = false
         r.onSuccess { json ->
-            result = ScrapeResult(json)
-            status.text = "Scraped: ${result?.title?.ifBlank { result?.url }}"
-            val hasSelector = !json.isNull("selected") || json.optString("selectorError").let { it.isNotBlank() && it != "null" }
-            val tab = if (hasSelector) ScrapeResult.Tab.SELECTED else ScrapeResult.Tab.SUMMARY
-            tabs.getTabAt(tab.ordinal)?.select()
-            render()
+            val res = ScrapeResult(json)
+            result = res
             invalidateOptionsMenu()
+            if (collecting) {
+                val found = res.h6Titles()
+                val added = h6.add(found, res.url, json.optString("scrapedAt"))
+                status.text = "Found ${found.size} H6 titles, added $added new (${h6.items.size} total)."
+                showTab(ScrapeResult.Tab.H6_LIST)
+                return@onSuccess
+            }
+            status.text = "Scraped: ${res.title.ifBlank { res.url }}"
+            val hasSelector = !json.isNull("selected") || json.optString("selectorError").let { it.isNotBlank() && it != "null" }
+            showTab(if (hasSelector) ScrapeResult.Tab.SELECTED else ScrapeResult.Tab.SUMMARY)
         }.onFailure { e ->
             status.text = e.message ?: "Scrape failed"
         }
     }
 
     private fun render() {
-        val r = result ?: return
         val tab = tabs.getTabAt(tabs.selectedTabPosition)?.tag as? ScrapeResult.Tab ?: ScrapeResult.Tab.SUMMARY
+        if (tab == ScrapeResult.Tab.H6_LIST) {
+            resultText.text = h6.display()
+            return
+        }
+        val r = result ?: return
         resultText.text = r.format(tab)
     }
 
