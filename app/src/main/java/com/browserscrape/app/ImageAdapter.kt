@@ -28,6 +28,7 @@ class ImageAdapter(
     private val userAgent: String,
     private val onDownload: (Image) -> Unit,
     private val onBlock: (Image) -> Unit,
+    private val onRemove: (Image) -> Unit,
     /** Called when the header text or the selection changes. */
     private val onChanged: () -> Unit,
 ) : RecyclerView.Adapter<ImageAdapter.Holder>() {
@@ -58,6 +59,8 @@ class ImageAdapter(
     private var pageOrder: List<Image> = emptyList()
     private var images: List<Image> = emptyList()
     private val selectedSrcs = LinkedHashSet<String>()
+    /** Images taken off the list with Remove; Load doesn't bring them back until Clear or a new page. */
+    private val removedSrcs = HashSet<String>()
     private val infos = HashMap<String, Info>()
     private val thumbs = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -73,10 +76,43 @@ class ImageAdapter(
     val selected: List<Image> get() = images.filter { it.src in selectedSrcs }
 
     fun submit(list: List<Image>, pageUrl: String) {
+        removedSrcs.clear()
         pageOrder = list
         referer = pageUrl
         selectedSrcs.retainAll(list.map { it.src }.toSet())
         refresh()
+    }
+
+    /** Keeps the images already listed and adds any new ones at the end (for pages that load more as you scroll). */
+    fun merge(list: List<Image>, pageUrl: String) {
+        val known = pageOrder.mapTo(HashSet()) { it.src }
+        pageOrder = pageOrder + list.filter { it.src !in removedSrcs && known.add(it.src) }
+        referer = pageUrl
+        refresh()
+    }
+
+    /** Takes one image off the list (not permanent, unlike Block). */
+    fun remove(img: Image) {
+        removedSrcs += img.src
+        selectedSrcs -= img.src
+        pageOrder = pageOrder.filterNot { it.src == img.src }
+        refresh()
+    }
+
+    /** Empties the list. The next Load starts fresh with whatever the page shows. */
+    fun clear() {
+        pageOrder = emptyList()
+        removedSrcs.clear()
+        selectedSrcs.clear()
+        refresh()
+    }
+
+    /** True when the project has a size or resolution minimum and this image is known to meet it. */
+    private fun meetsLimits(img: Image): Boolean {
+        if (filter.minBytes <= 0 && filter.minPixels <= 0) return false
+        if (filter.minBytes > 0 && (bytes(img) ?: return false) < filter.minBytes) return false
+        if (filter.minPixels > 0 && (pixels(img) ?: return false) < filter.minPixels) return false
+        return true
     }
 
     fun setFilter(f: Filter) {
@@ -166,6 +202,8 @@ class ImageAdapter(
         h.src.text = img.src
         h.download.setOnClickListener { onDownload(img) }
         h.block.setOnClickListener { onBlock(img) }
+        h.block.visibility = if (meetsLimits(img)) View.GONE else View.VISIBLE
+        h.remove.setOnClickListener { onRemove(img) }
         h.select.setOnCheckedChangeListener(null)
         h.select.isChecked = img.src in selectedSrcs
         h.select.setOnCheckedChangeListener { _, on ->
@@ -271,6 +309,7 @@ class ImageAdapter(
         val src: TextView = v.findViewById(R.id.src)
         val download: Button = v.findViewById(R.id.download)
         val block: Button = v.findViewById(R.id.block)
+        val remove: Button = v.findViewById(R.id.remove)
     }
 
     companion object {

@@ -43,32 +43,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rescrapeButton: Button
     private lateinit var togglePageButton: Button
     private lateinit var exportButton: Button
-    private lateinit var h6Row: View
     private lateinit var imagePanel: View
+    private lateinit var h6Row: View
+    private lateinit var h6: H6Collector
     private lateinit var imageList: RecyclerView
 
     private lateinit var scraper: WebScraper
-    private lateinit var h6: H6Collector
     private lateinit var imageAdapter: ImageAdapter
     private lateinit var downloader: ImageDownloader
     private lateinit var project: Project
     private lateinit var projectButton: Button
-    private lateinit var imageCount: TextView
     private lateinit var selectAllButton: Button
     private lateinit var downloadSelectedButton: Button
 
     private var result: ScrapeResult? = null
     private var pageVisible = false
-    private var collectH6AfterScrape = false
     private var pendingDownload: (() -> Unit)? = null
     private var shownTabs: List<ScrapeResult.Tab> = emptyList()
-    private var expanded = false
-
-    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        val action = pendingDownload
-        pendingDownload = null
-        if (ok) action?.invoke() else status.text = "Storage permission is needed to save downloads on this Android version."
-    }
+    private var panel = Panel.NORMAL
+    private var mergeImagesOnNextResult = false
+    private var collectH6AfterScrape = false
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -80,6 +74,13 @@ class MainActivity : AppCompatActivity() {
             status.text = "Could not save file: ${it.message}"
         }
     }
+
+    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val action = pendingDownload
+        pendingDownload = null
+        if (ok) action?.invoke() else status.text = "Storage permission is needed to save downloads on this Android version."
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -99,8 +100,8 @@ class MainActivity : AppCompatActivity() {
         rescrapeButton = findViewById(R.id.btn_rescrape)
         togglePageButton = findViewById(R.id.btn_toggle_page)
         exportButton = findViewById(R.id.btn_export)
-        h6Row = findViewById(R.id.h6_row)
         imagePanel = findViewById(R.id.image_panel)
+        h6Row = findViewById(R.id.h6_row)
         imageList = findViewById(R.id.image_list)
 
         scraper = WebScraper(webView) { msg -> status.text = msg }
@@ -109,7 +110,12 @@ class MainActivity : AppCompatActivity() {
         projectButton = findViewById(R.id.btn_project)
         projectButton.setOnClickListener { showProjectMenu(it) }
         setUpImages()
-        findViewById<View>(R.id.btn_expand).setOnClickListener { setExpanded(!expanded) }
+        findViewById<View>(R.id.btn_expand).setOnClickListener {
+            setPanel(if (panel == Panel.NORMAL) Panel.TALL else Panel.NORMAL)
+        }
+        findViewById<View>(R.id.btn_fullscreen).setOnClickListener {
+            setPanel(if (panel == Panel.FULL) Panel.NORMAL else Panel.FULL)
+        }
         webView.webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onReceivedIcon(view: WebView, icon: android.graphics.Bitmap) = saveFavicon(view.url, icon)
         }
@@ -137,7 +143,7 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (expanded) setExpanded(false)
+                if (panel != Panel.NORMAL) setPanel(Panel.NORMAL)
                 else if ((pageVisible || projectMode) && webView.canGoBack()) webView.goBack()
                 else if (pageVisible && !projectMode) setPageVisible(false)
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
@@ -194,18 +200,24 @@ class MainActivity : AppCompatActivity() {
         if (!hadIcon) reloadProject()
     }
 
-    /** Full-screen bottom panel: hides everything above the tabs (the page keeps loading in the background). */
-    private fun setExpanded(on: Boolean) {
-        expanded = on
+    /** How much room the bottom panel (tabs and results) gets. */
+    private enum class Panel { NORMAL, TALL, FULL }
+
+    private fun setPanel(p: Panel) {
+        panel = p
         findViewById<android.widget.ImageButton>(R.id.btn_expand).apply {
-            setImageResource(if (on) R.drawable.ic_expand_more else R.drawable.ic_expand_less)
-            contentDescription = if (on) "Exit full screen" else "Expand to full screen"
+            val up = p == Panel.NORMAL
+            setImageResource(if (up) R.drawable.ic_expand_less else R.drawable.ic_expand_more)
+            contentDescription = if (up) "Make the bottom panel taller" else "Make the bottom panel smaller"
         }
-        if (on) {
+        findViewById<android.widget.ImageButton>(R.id.btn_fullscreen).apply {
+            setImageResource(if (p == Panel.FULL) R.drawable.ic_fullscreen_down else R.drawable.ic_fullscreen_up)
+            contentDescription = if (p == Panel.FULL) "Exit full screen" else "Full screen"
+        }
+        if (p == Panel.FULL) {
             listOf(R.id.project_row, R.id.url_row, R.id.action_row, R.id.selector_layout, R.id.h6_row, R.id.status)
                 .forEach { findViewById<View>(it).visibility = View.GONE }
-            webView.layoutParams = (webView.layoutParams as LinearLayout.LayoutParams).apply { height = 1 }
-            webView.visibility = View.INVISIBLE
+            layoutPanels()
         } else {
             findViewById<View>(R.id.project_row).visibility = View.VISIBLE
             applySettings()
@@ -213,14 +225,54 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Splits the screen between the page view and the bottom panel.
+     * NORMAL: large page view. TALL: bottom panel just tall enough for two image rows. FULL: bottom panel only.
+     */
+    private fun layoutPanels() {
+        val bottom = findViewById<View>(R.id.bottom_panel)
+        val pageShown = panel != Panel.FULL && (projectMode || pageVisible)
+        val webParams = webView.layoutParams as LinearLayout.LayoutParams
+        val bottomParams = bottom.layoutParams as LinearLayout.LayoutParams
+        when {
+            !pageShown -> {
+                webParams.height = 1; webParams.weight = 0f
+                bottomParams.height = 0; bottomParams.weight = 1f
+            }
+            panel == Panel.TALL -> {
+                webParams.height = 0; webParams.weight = 1f
+                bottomParams.height = twoImageRowsHeight(); bottomParams.weight = 0f
+            }
+            else -> {
+                val share = if (projectMode) 0.55f else 0.45f
+                webParams.height = (resources.displayMetrics.heightPixels * share).toInt(); webParams.weight = 0f
+                bottomParams.height = 0; bottomParams.weight = 1f
+            }
+        }
+        webView.layoutParams = webParams
+        bottom.layoutParams = bottomParams
+        webView.visibility = if (pageShown) View.VISIBLE else View.INVISIBLE
+    }
+
+    /** Height of the Images tab's header plus two image rows (measured if rows exist). */
+    private fun twoImageRowsHeight(): Int {
+        val density = resources.displayMetrics.density
+        val row = imageList.getChildAt(0)?.height?.takeIf { it > 0 } ?: (110 * density).toInt()
+        val header = (imagePanel as android.view.ViewGroup).let { panel ->
+            (0 until panel.childCount).map { panel.getChildAt(it) }.filter { it !== imageList }.sumOf { it.height.takeIf { h -> h > 0 } ?: (48 * density).toInt() }
+        }
+        return header + row * 2 + (8 * density).toInt()
+    }
+
     private fun applyProjectMode() {
-        if (expanded) return
+        if (panel == Panel.FULL) return
         val full = if (projectMode) View.GONE else View.VISIBLE
         findViewById<View>(R.id.url_row).visibility = full
         findViewById<View>(R.id.action_row).visibility = full
         status.visibility = full
         selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
-        setPageVisible(projectMode || pageVisible)
+        layoutPanels()
+        togglePageButton.setText(if (pageVisible) R.string.hide_page else R.string.show_page)
     }
 
     private fun openProjectSite() {
@@ -291,9 +343,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Re-reads Settings: which tabs, the selector field and the H6 buttons are shown. */
     private fun applySettings() {
-        if (expanded) { applyTabs(); return }
-        selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
+        if (panel == Panel.FULL) { applyTabs(); return }
         h6Row.visibility = if (AppSettings.h6Enabled(this)) View.VISIBLE else View.GONE
+        selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
         applyTabs()
     }
 
@@ -308,18 +360,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setUpImages() {
-        imageCount = findViewById(R.id.image_count)
         selectAllButton = findViewById(R.id.btn_select_all)
         downloadSelectedButton = findViewById(R.id.btn_download_selected)
         val sortButton = findViewById<Button>(R.id.btn_sort_images)
         findViewById<Button>(R.id.btn_load_images).setOnClickListener {
-            if (scraper.currentUrl == null) Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show() else rescrape()
+            if (scraper.currentUrl == null) Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
+            else { mergeImagesOnNextResult = true; rescrape() }
         }
         downloader = ImageDownloader(this, webView.settings.userAgentString)
         imageAdapter = ImageAdapter(
             this, webView.settings.userAgentString,
             onDownload = { downloadImages(listOf(it)) },
             onBlock = { blockImage(it) },
+            onRemove = { imageAdapter.remove(it) },
             onChanged = { updateImageHeader() },
         )
         imageList.layoutManager = LinearLayoutManager(this)
@@ -336,6 +389,7 @@ class MainActivity : AppCompatActivity() {
             }
             popup.show()
         }
+        findViewById<Button>(R.id.btn_clear_images).setOnClickListener { imageAdapter.clear() }
         selectAllButton.setOnClickListener { imageAdapter.selectAll(!imageAdapter.allVisibleSelected) }
         downloadSelectedButton.setOnClickListener { downloadImages(imageAdapter.selected) }
         findViewById<Button>(R.id.btn_download_all).setOnClickListener {
@@ -350,7 +404,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateImageHeader() {
-        imageCount.text = imageAdapter.summary()
         val n = imageAdapter.selected.size
         downloadSelectedButton.isEnabled = n > 0
         downloadSelectedButton.text = if (n > 0) "Download selected ($n)" else "Download selected"
@@ -386,6 +439,7 @@ class MainActivity : AppCompatActivity() {
         reloadProject()
     }
 
+
     private fun setUpH6Buttons() {
         findViewById<Button>(R.id.btn_collect_h6).setOnClickListener { collectH6() }
         findViewById<Button>(R.id.btn_export_h6).setOnClickListener {
@@ -400,6 +454,16 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Clear") { _, _ -> h6.clear(); render() }
                 .show()
         }
+    }
+
+    /** Re-scrape the page as it is now and append any new H6 titles to the list. */
+    private fun collectH6() {
+        if (scraper.currentUrl == null) {
+            Toast.makeText(this, "Open a page first, then tap Collect H6", Toast.LENGTH_SHORT).show()
+            return
+        }
+        collectH6AfterScrape = true
+        rescrape()
     }
 
     private fun showExportMenu(anchor: View) {
@@ -475,26 +539,20 @@ class MainActivity : AppCompatActivity() {
         scraper.scrapeCurrent(selector(), ::onScraped)
     }
 
-    /** Re-scrape the page as it is now and append any new H6 titles to the list. */
-    private fun collectH6() {
-        if (scraper.currentUrl == null) {
-            status.text = "Scrape a page first, then tap Collect H6."
-            return
-        }
-        collectH6AfterScrape = true
-        rescrape()
-    }
 
     private fun onScraped(r: Result<JSONObject>) {
         setBusy(false)
         rescrapeButton.isEnabled = true
+        val merging = mergeImagesOnNextResult
         val collecting = collectH6AfterScrape
         collectH6AfterScrape = false
+        mergeImagesOnNextResult = false
         r.onSuccess { json ->
             val res = ScrapeResult(json)
             result = res
             exportButton.isEnabled = true
-            imageAdapter.submit(res.imageList(), res.url)
+            if (merging) imageAdapter.merge(res.imageList(), res.url)
+            else imageAdapter.submit(res.imageList(), res.url)
             if (collecting) {
                 val found = res.h6Titles()
                 val added = h6.add(found, res.url, json.optString("scrapedAt"))
@@ -543,12 +601,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setPageVisible(visible: Boolean) {
         if (!projectMode) pageVisible = visible
-        val density = resources.displayMetrics.density
-        webView.layoutParams = (webView.layoutParams as LinearLayout.LayoutParams).apply {
-            val share = if (projectMode) 0.55f else 0.45f
-            height = if (visible) (resources.displayMetrics.heightPixels * share).toInt() else (1 * density).toInt()
-        }
-        webView.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        layoutPanels()
         togglePageButton.setText(if (visible) R.string.hide_page else R.string.show_page)
     }
 
