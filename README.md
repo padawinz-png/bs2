@@ -66,6 +66,7 @@ The gear next to the URL field opens Settings:
 - turn the CSS selector field and the H6 collector on or off
 - tick which tabs appear in the tab bar
 - (full edition) turn Chrome tracking on
+- identify as Google Chrome 159 for Android instead of an app's built-in browser (on by default); Summary shows the spoofed browser, the real one, and what the website reads
 - clear the cache (cached pages and temporary files; projects, sign-ins and downloads are kept)
 - check for updates, or let the app check automatically once a day
 

@@ -21,8 +21,8 @@ android {
         applicationId = "com.browserscrape.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.17.0"
+        versionCode = 22
+        versionName = "0.18.0"
         // Where the app looks for updates: update.json plus the APKs, on the repo's "updates" branch.
         // The repo must be public, since the app can't sign in to GitHub.
         buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/padawinz-png/bs2/updates/\"")
@@ -76,5 +76,6 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.webkit:webkit:1.14.0")
     testImplementation("junit:junit:4.13.2")
 }

@@ -109,6 +109,7 @@ class MainActivity : AppCompatActivity() {
         h6Row = findViewById(R.id.h6_row)
         imageList = findViewById(R.id.image_list)
 
+        if (AppSettings.spoofChrome(this)) BrowserSpoof.apply(webView)
         scraper = WebScraper(webView) { msg -> status.text = msg }
         h6 = H6Collector(this)
         ProjectStore.applySeeds(this)
@@ -774,7 +775,8 @@ class MainActivity : AppCompatActivity() {
         addSimilarImagesOnNextResult = false
         mergeImagesOnNextResult = false
         r.onSuccess { json ->
-            json.put("browser", browserVersion())
+            json.put("realBrowser", BrowserSpoof.realBrowser(webView))
+            if (AppSettings.spoofChrome(this)) json.put("spoofBrowser", BrowserSpoof.NAME)
             // The project's folder class found a name on this page: use it for images loaded now.
             json.optString("folderName").takeIf { it.isNotBlank() && it != "null" }?.let { currentFolderName = it }
             imageAdapter.currentFolder = currentFolderName
@@ -815,13 +817,6 @@ class MainActivity : AppCompatActivity() {
         if (currentTab() == ScrapeResult.Tab.SUMMARY) render()
     }
 
-    /** The engine that renders pages in the app, e.g. "Android System WebView 131.0.6778.135". */
-    private fun browserVersion(): String {
-        val pkg = WebView.getCurrentWebViewPackage() ?: return "Android WebView"
-        val name = runCatching { packageManager.getApplicationLabel(pkg.applicationInfo!!).toString() }.getOrNull()
-            ?: pkg.packageName
-        return "$name ${pkg.versionName}"
-    }
 
     private fun currentTab(): ScrapeResult.Tab? =
         tabs.getTabAt(tabs.selectedTabPosition)?.tag as? ScrapeResult.Tab

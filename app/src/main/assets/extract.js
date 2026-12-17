@@ -142,6 +142,8 @@
     selected: selected,
     selectorError: selectorError,
     folderName: folderName,
+    seenUserAgent: navigator.userAgent,
+    seenBrands: (navigator.userAgentData && navigator.userAgentData.brands || []).map(function (b) { return b.brand + ' ' + b.version; }),
     text: text.length > MAX_TEXT ? text.slice(0, MAX_TEXT) : text,
     textTruncated: text.length > MAX_TEXT
   };

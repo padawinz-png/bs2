@@ -16,6 +16,15 @@
             app:summary="Collect H6, Export H6 and Clear buttons, and the H6 list tab" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="Browser" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="spoof_chrome"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="Identify as Google Chrome"
+            app:summary="Sites see Chrome 159 for Android instead of an app's built-in browser. Restart the app after changing." />
+    </PreferenceCategory>
+
     <PreferenceCategory app:key="tabs_category" app:title="Tabs to show" app:iconSpaceReserved="false" />
 
     <PreferenceCategory app:key="chrome_category" app:title="Chrome tracking" app:iconSpaceReserved="false">

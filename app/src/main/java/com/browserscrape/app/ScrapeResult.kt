@@ -69,7 +69,18 @@ class ScrapeResult(val json: JSONObject) {
             appendLine("Text: ${json.optString("text").length} characters")
             appendLine()
             appendLine("Scraped at ${json.optString("scrapedAt")}")
-            json.optString("browser").takeIf { it.isNotBlank() }?.let { appendLine("Browser: $it") }
+            appendLine()
+            appendLine("Spoofed browser: " + json.optString("spoofBrowser").ifBlank { "off" })
+            json.optString("realBrowser").takeIf { it.isNotBlank() }?.let { appendLine("Real browser: $it") }
+            val brands = json.optJSONArray("seenBrands")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+                .filterNot { it.startsWith("Not") }
+            val seenUa = json.optString("seenUserAgent")
+            val seenVersion = Regex("Chrome/([\\d.]+)").find(seenUa)?.groupValues?.get(1)
+            appendLine("Website reads: " + listOfNotNull(
+                seenVersion?.let { "Chrome $it" + if (seenUa.contains("; wv)")) " (WebView)" else "" },
+                brands.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "brands: "),
+            ).joinToString(" · ").ifBlank { "unknown" })
+            if (seenUa.isNotBlank()) appendLine("User agent: $seenUa")
         }
     }
 

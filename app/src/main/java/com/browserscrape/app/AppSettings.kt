@@ -17,6 +17,7 @@ object AppSettings {
     fun prefs(context: Context): SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
 
     fun showSelector(context: Context) = prefs(context).getBoolean(SHOW_SELECTOR, true)
+    fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
     fun h6Enabled(context: Context) = prefs(context).getBoolean(H6_ENABLED, true)
 
     fun tabKey(tab: ScrapeResult.Tab) = "tab_${tab.name}"
