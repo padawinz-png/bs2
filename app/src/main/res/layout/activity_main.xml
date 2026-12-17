@@ -24,6 +24,14 @@
             android:maxLines="1"
             android:text="Project" />
         <ImageButton
+            android:id="@+id/btn_pick"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Pick an element on the page"
+            android:src="@drawable/ic_pick"
+            app:tint="?attr/colorOnSurfaceVariant" />
+        <ImageButton
             android:id="@+id/btn_settings"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -163,6 +171,69 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:visibility="invisible" />
+
+    <!-- Shown in pick mode: what is selected, and what to do with it. -->
+    <LinearLayout
+        android:id="@+id/pick_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/pick_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:paddingTop="4dp"
+            android:text="Tap something on the page to select it."
+            android:textAppearance="?attr/textAppearanceBodySmall" />
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/pick_parent"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:text="Bigger" />
+                <Button
+                    android:id="@+id/pick_add_image"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:text="Add image" />
+                <Button
+                    android:id="@+id/pick_similar"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:enabled="false"
+                    android:text="Similar" />
+                <Button
+                    android:id="@+id/pick_copy"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:text="Copy text" />
+                <Button
+                    android:id="@+id/pick_done"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Done" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -47,6 +47,15 @@ At the right of the tab bar, the single arrow makes the bottom panel tall enough
 
 On the Images tab, tick images and tap **Download selected**, or tap **Download all** to save every image that is shown.
 
+## Pick tool
+
+The pointer button left of the gear turns on pick mode. Tap anything on the page and it is highlighted instead of opening (links don't navigate while picking). A bar under the page shows what you picked, with:
+- **Bigger**: select the surrounding element instead
+- **Add image**: add the picked image to the Images tab (it finds images under overlays too)
+- **Similar (N)**: find every element like this one on the page; their images are added to the Images tab, and the matches appear in the Selector tab
+- **Copy text**
+- **Done** (or Back) leaves pick mode
+
 ## Settings
 
 The gear next to the URL field opens Settings:

@@ -91,6 +91,14 @@ class ImageAdapter(
         refresh()
     }
 
+    /** Adds images (e.g. picked from the page) after the ones already listed. */
+    fun add(list: List<Image>) {
+        val known = pageOrder.mapTo(HashSet()) { it.src }
+        list.forEach { removedSrcs -= it.src }
+        pageOrder = pageOrder + list.filter { known.add(it.src) }
+        refresh()
+    }
+
     /** Takes one image off the list (not permanent, unlike Block). */
     fun remove(img: Image) {
         removedSrcs += img.src

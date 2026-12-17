@@ -32,6 +32,13 @@ class ScrapeResult(val json: JSONObject) {
         Tab.JSON -> json.toString(2).let { if (it.length > DISPLAY_LIMIT) it.take(DISPLAY_LIMIT) + "\n…(use Share as JSON for the full file)" else it }
     }
 
+    /** Images inside the elements matched by the CSS selector. */
+    fun selectedImages(): List<ImageAdapter.Image> {
+        val arr = selected ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it).optString("src") }
+            .filter { it.isNotBlank() }.distinct().map { ImageAdapter.Image(it, "", 0, 0) }
+    }
+
     fun imageList(): List<ImageAdapter.Image> = (0 until images.length()).map {
         val o = images.getJSONObject(it)
         ImageAdapter.Image(o.optString("src"), o.optString("alt"), o.optInt("width"), o.optInt("height"))

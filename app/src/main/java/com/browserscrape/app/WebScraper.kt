@@ -44,6 +44,7 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                onPageLoaded?.invoke()
                 if (callback == null) return
                 onProgress("Loaded, letting scripts finish…")
                 // onPageFinished can fire several times (redirects, frames): debounce.
@@ -60,6 +61,9 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
     }
 
     val currentUrl: String? get() = webView.url
+
+    /** Called whenever a page in the WebView finishes loading (used to re-arm pick mode). */
+    var onPageLoaded: (() -> Unit)? = null
 
     /** Load [url] and scrape it once it has finished loading. */
     fun load(url: String, selector: String?, cb: (Result<JSONObject>) -> Unit) {

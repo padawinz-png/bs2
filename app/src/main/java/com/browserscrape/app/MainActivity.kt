@@ -63,6 +63,10 @@ class MainActivity : AppCompatActivity() {
     private var panel = Panel.NORMAL
     private var mergeImagesOnNextResult = false
     private var collectH6AfterScrape = false
+    private var pickMode = false
+    private var picked: JSONObject? = null
+    private var addSimilarImagesOnNextResult = false
+    private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -110,6 +114,7 @@ class MainActivity : AppCompatActivity() {
         projectButton = findViewById(R.id.btn_project)
         projectButton.setOnClickListener { showProjectMenu(it) }
         setUpImages()
+        setUpPicker()
         findViewById<View>(R.id.btn_expand).setOnClickListener {
             setPanel(if (panel == Panel.NORMAL) Panel.TALL else Panel.NORMAL)
         }
@@ -143,7 +148,8 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (panel != Panel.NORMAL) setPanel(Panel.NORMAL)
+                if (pickMode) setPickMode(false)
+                else if (panel != Panel.NORMAL) setPanel(Panel.NORMAL)
                 else if ((pageVisible || projectMode) && webView.canGoBack()) webView.goBack()
                 else if (pageVisible && !projectMode) setPageVisible(false)
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
@@ -205,6 +211,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setPanel(p: Panel) {
         panel = p
+        if (p == Panel.FULL && pickMode) setPickMode(false)
         findViewById<android.widget.ImageButton>(R.id.btn_expand).apply {
             val up = p == Panel.NORMAL
             setImageResource(if (up) R.drawable.ic_expand_less else R.drawable.ic_expand_more)
@@ -440,6 +447,95 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    // ---- Pick tool ----
+
+    /** Receives what the user tapped in pick mode (called by pick.js on a background thread). */
+    private inner class PickBridge {
+        @android.webkit.JavascriptInterface
+        fun onPick(json: String) {
+            runOnUiThread { runCatching { onPicked(JSONObject(json)) } }
+        }
+    }
+
+    @android.annotation.SuppressLint("JavascriptInterface")
+    private fun setUpPicker() {
+        // Must be registered before the first page loads, or the page can't see it.
+        webView.addJavascriptInterface(PickBridge(), "BSPick")
+        scraper.onPageLoaded = { if (pickMode) webView.evaluateJavascript(pickScript, null) }
+        findViewById<View>(R.id.btn_pick).setOnClickListener { setPickMode(!pickMode) }
+        findViewById<Button>(R.id.pick_done).setOnClickListener { setPickMode(false) }
+        findViewById<Button>(R.id.pick_parent).setOnClickListener {
+            webView.evaluateJavascript("window.__bsPick && __bsPick.parent()", null)
+        }
+        findViewById<Button>(R.id.pick_copy).setOnClickListener {
+            val text = picked?.optString("text").orEmpty()
+            if (text.isNotBlank()) {
+                Exporter.copy(this, "Picked text", text)
+                Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+            }
+        }
+        findViewById<Button>(R.id.pick_add_image).setOnClickListener {
+            val img = picked?.optJSONObject("image") ?: return@setOnClickListener
+            imageAdapter.add(listOf(ImageAdapter.Image(img.optString("src"), img.optString("alt"), img.optInt("w"), img.optInt("h"))))
+            showTab(ScrapeResult.Tab.IMAGES)
+            Toast.makeText(this, "Added to Images", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.pick_similar).setOnClickListener {
+            val similar = picked?.optString("similar").orEmpty()
+            if (similar.isBlank()) return@setOnClickListener
+            addSimilarImagesOnNextResult = true
+            mergeImagesOnNextResult = true
+            setBusy(true)
+            scraper.scrapeCurrent(similar, ::onScraped)
+        }
+    }
+
+    private fun setPickMode(on: Boolean) {
+        if (on && scraper.currentUrl == null) {
+            Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        pickMode = on
+        picked = null
+        findViewById<View>(R.id.pick_bar).visibility = if (on) View.VISIBLE else View.GONE
+        findViewById<android.widget.ImageButton>(R.id.btn_pick).imageTintList = android.content.res.ColorStateList.valueOf(
+            com.google.android.material.color.MaterialColors.getColor(
+                webView, if (on) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
+        )
+        if (on) {
+            if (panel == Panel.FULL) setPanel(Panel.NORMAL)
+            if (!projectMode && !pageVisible) setPageVisible(true)
+            findViewById<TextView>(R.id.pick_info).text = "Tap something on the page to select it."
+            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_copy)
+                .forEach { findViewById<Button>(it).isEnabled = false }
+            webView.evaluateJavascript(pickScript, null)
+        } else {
+            webView.evaluateJavascript("window.__bsPick && __bsPick.disable()", null)
+        }
+    }
+
+    private fun onPicked(json: JSONObject) {
+        if (!pickMode) return
+        picked = json
+        val img = json.optJSONObject("image")
+        val count = json.optInt("similarCount")
+        val text = json.optString("text")
+        findViewById<TextView>(R.id.pick_info).text = buildString {
+            append("<${json.optString("tag")}>")
+            if (img != null) append(" · image" + if (img.optInt("w") > 0) " ${img.optInt("w")}×${img.optInt("h")}" else "")
+            if (count > 1) append(" · $count similar")
+            if (text.isNotBlank()) append(" · “").append(text.take(120)).append("”")
+        }
+        findViewById<Button>(R.id.pick_parent).isEnabled = true
+        findViewById<Button>(R.id.pick_add_image).isEnabled = img != null && img.optString("src").isNotBlank()
+        findViewById<Button>(R.id.pick_similar).apply {
+            isEnabled = count > 0
+            this.text = if (count > 1) "Similar ($count)" else "Similar"
+        }
+        findViewById<Button>(R.id.pick_copy).isEnabled = text.isNotBlank()
+    }
+
     private fun setUpH6Buttons() {
         findViewById<Button>(R.id.btn_collect_h6).setOnClickListener { collectH6() }
         findViewById<Button>(R.id.btn_export_h6).setOnClickListener {
@@ -546,6 +642,8 @@ class MainActivity : AppCompatActivity() {
         val merging = mergeImagesOnNextResult
         val collecting = collectH6AfterScrape
         collectH6AfterScrape = false
+        val addSimilar = addSimilarImagesOnNextResult
+        addSimilarImagesOnNextResult = false
         mergeImagesOnNextResult = false
         r.onSuccess { json ->
             val res = ScrapeResult(json)
@@ -553,6 +651,14 @@ class MainActivity : AppCompatActivity() {
             exportButton.isEnabled = true
             if (merging) imageAdapter.merge(res.imageList(), res.url)
             else imageAdapter.submit(res.imageList(), res.url)
+            if (addSimilar) {
+                val imgs = res.selectedImages()
+                imageAdapter.add(imgs)
+                val n = json.optJSONArray("selected")?.length() ?: 0
+                Toast.makeText(this, "Found $n similar" + if (imgs.isNotEmpty()) ", ${imgs.size} images added" else "", Toast.LENGTH_SHORT).show()
+                showTab(if (imgs.isNotEmpty()) ScrapeResult.Tab.IMAGES else ScrapeResult.Tab.SELECTED)
+                return@onSuccess
+            }
             if (collecting) {
                 val found = res.h6Titles()
                 val added = h6.add(found, res.url, json.optString("scrapedAt"))
@@ -580,7 +686,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         val tab = currentTab() ?: ScrapeResult.Tab.SUMMARY
-        val showImages = tab == ScrapeResult.Tab.IMAGES && result != null
+        val showImages = tab == ScrapeResult.Tab.IMAGES && (result != null || imageAdapter.itemCount > 0)
         imagePanel.visibility = if (showImages) View.VISIBLE else View.GONE
         textScroll.visibility = if (showImages) View.GONE else View.VISIBLE
         if (tab == ScrapeResult.Tab.H6_LIST) {
