@@ -32,6 +32,11 @@ class ScrapeResult(val json: JSONObject) {
         Tab.JSON -> json.toString(2).let { if (it.length > DISPLAY_LIMIT) it.take(DISPLAY_LIMIT) + "\n…(use Share as JSON for the full file)" else it }
     }
 
+    fun imageList(): List<ImageAdapter.Image> = (0 until images.length()).map {
+        val o = images.getJSONObject(it)
+        ImageAdapter.Image(o.optString("src"), o.optString("alt"), o.optInt("width"), o.optInt("height"))
+    }
+
     /** H6 heading texts in the order they appear on the page. */
     fun h6Titles(): List<String> = (0 until headings.length())
         .map { headings.getJSONObject(it) }

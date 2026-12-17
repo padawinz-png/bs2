@@ -142,16 +142,26 @@
         android:layout_height="wrap_content"
         app:tabMode="scrollable" />
 
-    <androidx.core.widget.NestedScrollView
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
-        <TextView
-            android:id="@+id/result_text"
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/text_scroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="4dp"
-            android:text="@string/empty_state"
-            android:textIsSelectable="true" />
-    </androidx.core.widget.NestedScrollView>
+            android:layout_height="match_parent">
+            <TextView
+                android:id="@+id/result_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="4dp"
+                android:text="@string/empty_state"
+                android:textIsSelectable="true" />
+        </androidx.core.widget.NestedScrollView>
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/image_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>

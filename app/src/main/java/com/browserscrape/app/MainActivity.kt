@@ -36,6 +36,16 @@ class MainActivity : AppCompatActivity() {
 
     private var result: ScrapeResult? = null
     private lateinit var h6: H6Collector
+    private lateinit var imageAdapter: ImageAdapter
+    private lateinit var imageList: androidx.recyclerview.widget.RecyclerView
+    private lateinit var textScroll: View
+    private var pendingDownload: (() -> Unit)? = null
+
+    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val action = pendingDownload
+        pendingDownload = null
+        if (ok) action?.invoke() else status.text = "Storage permission is needed to save downloads on this Android version."
+    }
     private var collectH6AfterScrape = false
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -67,6 +77,18 @@ class MainActivity : AppCompatActivity() {
 
         scraper = WebScraper(webView) { msg -> status.text = msg }
         h6 = H6Collector(this)
+        textScroll = findViewById(R.id.text_scroll)
+        imageList = findViewById(R.id.image_list)
+        imageAdapter = ImageAdapter(this, webView.settings.userAgentString) { action ->
+            val needsPermission = android.os.Build.VERSION.SDK_INT < 29 &&
+                checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (needsPermission) {
+                pendingDownload = action
+                storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else action()
+        }
+        imageList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        imageList.adapter = imageAdapter
 
         if (!BuildConfig.CHROME_TRACKING) findViewById<View>(R.id.btn_chrome).visibility = View.GONE
 
@@ -201,6 +223,7 @@ class MainActivity : AppCompatActivity() {
         r.onSuccess { json ->
             val res = ScrapeResult(json)
             result = res
+            imageAdapter.submit(res.imageList(), res.url)
             invalidateOptionsMenu()
             if (collecting) {
                 val found = res.h6Titles()
@@ -219,6 +242,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun render() {
         val tab = tabs.getTabAt(tabs.selectedTabPosition)?.tag as? ScrapeResult.Tab ?: ScrapeResult.Tab.SUMMARY
+        val showImages = tab == ScrapeResult.Tab.IMAGES && result != null && imageAdapter.itemCount > 0
+        imageList.visibility = if (showImages) View.VISIBLE else View.GONE
+        textScroll.visibility = if (showImages) View.GONE else View.VISIBLE
         if (tab == ScrapeResult.Tab.H6_LIST) {
             resultText.text = h6.display()
             return
@@ -274,6 +300,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         scraper.cancel()
+        imageAdapter.shutdown()
         super.onDestroy()
     }
 

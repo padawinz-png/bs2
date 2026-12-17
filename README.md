@@ -19,6 +19,10 @@ Type a **CSS selector** (e.g. `.price`, `h2 a`, `table.results td`) to pull just
 **Show page** reveals the loaded page so you can sign in, scroll, accept cookies or click "load more", then **Re-scrape view** scrapes it as it is now.
 Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages sign in once via **Show page** (cookies are kept).
 
+## Images tab
+
+Shows each image on the page as a thumbnail, with its real resolution (read from the image file), file type and size, and a **Download** button that saves the full image to Downloads/BrowserScrape.
+
 ## H6 title list
 
 **Collect H6** scrapes the page as it is now and adds every H6 heading to a running list, in the order they appear on the page. Press it again after scrolling or loading more (via **Show page**), and only titles not already in the list are added at the bottom. The list is kept between app launches. **Export H6** saves it as a CSV file (number, title, page URL, time) wherever you choose; **Clear** empties it.
