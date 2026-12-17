@@ -576,41 +576,70 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pick_copy).isEnabled = text.isNotBlank()
         findViewById<Button>(R.id.pick_block_area).isEnabled = json.optString("selector").isNotBlank()
         findViewById<Button>(R.id.pick_check).isEnabled = true
+        if (checkDialog != null) updateCheck(json)
     }
 
-    /** "Check": every attribute of the picked element (name, id, class, href, data-…), plus where it is. */
-    private fun showElementDetails(p: JSONObject) {
-        val details = buildString {
-            appendLine("Element: <${p.optString("tag")}>")
-            appendLine("Size on screen: ${p.optString("size")} px · ${p.optInt("children")} child elements")
-            appendLine()
-            val attrs = p.optJSONObject("attributes")
-            if (attrs == null || attrs.length() == 0) appendLine("No attributes")
-            else {
-                appendLine("Attributes")
-                attrs.keys().forEach { k -> appendLine("• $k = ${attrs.optString(k)}") }
-            }
-            p.optString("href").takeIf { it.isNotBlank() }?.let { appendLine().appendLine("Link: $it") }
-            p.optJSONObject("image")?.let { img ->
-                appendLine().appendLine("Image: ${img.optString("src")}")
-                if (img.optInt("w") > 0) appendLine("Image size: ${img.optInt("w")} × ${img.optInt("h")}")
-            }
-            appendLine().appendLine("Selector: ${p.optString("selector")}")
-            appendLine("Similar elements: ${p.optString("similar")} (${p.optInt("similarCount")} on the page)")
-            p.optString("text").takeIf { it.isNotBlank() }?.let { appendLine().appendLine("Text: $it") }
-        }.trim()
-        val view = TextView(this).apply {
-            text = details
-            setTextIsSelectable(true)
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, 0)
+    private var checkDialog: androidx.appcompat.app.AlertDialog? = null
+    private var checkText: TextView? = null
+    private var checkChildButton: Button? = null
+
+    /** Element type and class names of the picked element, as shown in the Check window. */
+    private fun checkSummary(p: JSONObject): String {
+        val classes = p.optJSONObject("attributes")?.optString("class").orEmpty()
+            .split(Regex("\\s+")).filter { it.isNotBlank() }
+        return buildString {
+            appendLine("Element: ${p.optString("tag")}")
+            append("Class: ")
+            append(if (classes.isEmpty()) "(none)" else classes.joinToString("\n       "))
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Element details")
-            .setView(android.widget.ScrollView(this).apply { addView(view) })
-            .setNeutralButton("Copy") { _, _ -> Exporter.copy(this, "Element details", details) }
+    }
+
+    /** "Check": shows the picked element's type and class names; the arrows step to its parent or child. */
+    private fun showElementDetails(p: JSONObject) {
+        val density = resources.displayMetrics.density
+        val text = TextView(this).apply {
+            setTextIsSelectable(true)
+            textSize = 16f
+        }
+        val parentButton = Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            this.text = "◀  Parent"
+            setOnClickListener { webView.evaluateJavascript("window.__bsPick && __bsPick.parent()", null) }
+        }
+        val childButton = Button(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            this.text = "Child  ▶"
+            setOnClickListener { webView.evaluateJavascript("window.__bsPick && __bsPick.child()", null) }
+        }
+        val arrows = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(parentButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(childButton, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = (8 * density).toInt()
+            })
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(text)
+            addView(arrows, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = (16 * density).toInt()
+            })
+        }
+        checkText = text
+        checkChildButton = childButton
+        updateCheck(p)
+        checkDialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Check")
+            .setView(content)
+            .setNeutralButton("Copy") { _, _ -> Exporter.copy(this, "Element", checkText?.text?.toString().orEmpty()) }
             .setPositiveButton("Close", null)
+            .setOnDismissListener { checkDialog = null; checkText = null; checkChildButton = null }
             .show()
+    }
+
+    private fun updateCheck(p: JSONObject) {
+        checkText?.text = checkSummary(p)
+        checkChildButton?.isEnabled = p.optInt("children") > 0
     }
 
     private fun setUpH6Buttons() {

@@ -6,6 +6,8 @@
     'background:rgba(31,111,235,0.18);border-radius:3px;box-shadow:0 0 0 1px #fff;display:none;';
   document.documentElement.appendChild(box);
   var current = null, on = false;
+  // Elements we stepped up from with parent(), so child() can walk back down the same path.
+  var trail = [];
 
   function clean(s) { return (s || '').replace(/\s+/g, ' ').trim(); }
   function abs(u) { try { return new URL(u, location.href).href; } catch (e) { return u || ''; } }
@@ -80,6 +82,7 @@
 
   function onTap(e) {
     if (!on) return;
+    trail = [];
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     var target = e.target;
     // Prefer an image under the finger even when a transparent overlay covers it.
@@ -96,7 +99,19 @@
   window.__bsPick = {
     enable: function () { on = true; },
     disable: function () { on = false; current = null; box.style.display = 'none'; },
-    parent: function () { if (current && current.parentElement && current.parentElement !== document.documentElement) report(current.parentElement); }
+    parent: function () {
+      if (current && current.parentElement && current.parentElement !== document.documentElement) {
+        trail.push(current);
+        report(current.parentElement);
+      }
+    },
+    child: function () {
+      if (!current) return;
+      var back = trail.pop();
+      if (back && current.contains(back)) { report(back); return; }
+      trail = [];
+      if (current.firstElementChild) report(current.firstElementChild);
+    }
   };
   window.__bsPick.enable();
 })();
