@@ -69,7 +69,7 @@ data class Project(
 
         /** Splits "sidebar, ad*\nfooter" into words. */
         fun parseWords(text: String): List<String> =
-            text.split(',', '\n', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            text.split(',', '\n', ';').map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotEmpty() }.distinct()
 
         /** Parses "800x600", "800×600", "800 x 600" or a plain pixel count. Returns null if unreadable, 0 if empty. */
         fun parsePixels(text: String): Long? {
@@ -130,6 +130,22 @@ object ProjectStore {
     }
 
     fun block(c: Context, id: String, src: String) = get(c, id)?.let { save(c, it.copy(blockedImages = it.blockedImages + src)) }
+    /**
+     * One-time additions to named projects that were asked for in chat, applied once each on the user's phone.
+     * Each entry: (marker key, project name, filter entry).
+     */
+    private val seededFilters = listOf(Triple("seed_scor_object_cover_v1", "Scor", "object-cover size-full"))
+
+    fun applySeeds(c: Context) {
+        val p = prefs(c)
+        for ((key, projectName, entry) in seededFilters) {
+            if (p.getBoolean(key, false)) continue
+            val project = all(c).firstOrNull { it.name.trim().equals(projectName, ignoreCase = true) } ?: continue
+            if (entry !in project.filterWords) save(c, project.copy(filterWords = project.filterWords + entry))
+            p.edit().putBoolean(key, true).apply()
+        }
+    }
+
     fun blockArea(c: Context, id: String, area: BlockedArea) = get(c, id)?.let { p ->
         if (p.blockedAreas.none { it.selector == area.selector }) save(c, p.copy(blockedAreas = p.blockedAreas + area))
     }

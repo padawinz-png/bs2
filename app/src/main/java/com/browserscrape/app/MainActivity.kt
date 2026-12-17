@@ -109,6 +109,7 @@ class MainActivity : AppCompatActivity() {
 
         scraper = WebScraper(webView) { msg -> status.text = msg }
         h6 = H6Collector(this)
+        ProjectStore.applySeeds(this)
         project = ProjectStore.active(this)
         projectButton = findViewById(R.id.btn_project)
         projectButton.setOnClickListener { showProjectMenu(it) }

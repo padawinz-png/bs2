@@ -101,7 +101,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Separate with commas. Images inside any element (div, section…) whose tag, id, class or name matches a word are not loaded into the Images tab. They still show on the page. A word matches a whole name or a part between dashes or underscores (sidebar matches main-sidebar). Use * for anything: ad* also matches ads and advert."
+                android:text="Separate with commas. Images inside any element (div, section…) whose tag, id, class or name matches a word are not loaded into the Images tab. They still show on the page. A word matches a whole name or a part between dashes or underscores (sidebar matches main-sidebar). Use * for anything: ad* also matches ads and advert. Put several names in one entry, separated by spaces, to match only elements that have all of them, e.g. object-cover size-full."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <LinearLayout

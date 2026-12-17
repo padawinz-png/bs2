@@ -12,11 +12,17 @@
   });
   // Filter words: "sidebar" matches a whole name or a whole part of one (main-sidebar, sidebar_left);
   // a * matches anything, so "ad*" also catches "ads" and "advert", "*banner*" anything containing banner.
-  var wordTests = (filterWords || []).map(function (w) {
-    w = String(w).trim().toLowerCase();
-    if (!w) return null;
+  // An entry with spaces, like "object-cover size-full", needs every part to match the same element.
+  function termTest(w) {
     var re = new RegExp('^' + w.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
     return function (s) { return re.test(s); };
+  }
+  var wordTests = (filterWords || []).map(function (w) {
+    var terms = String(w).trim().toLowerCase().split(/\s+/).filter(Boolean).map(termTest);
+    if (!terms.length) return null;
+    return function (names) {
+      return terms.every(function (t) { return names.some(t); });
+    };
   }).filter(Boolean);
   function namesOf(el) {
     var cls = typeof el.className === 'string' ? el.className : (el.getAttribute && el.getAttribute('class')) || '';
@@ -33,7 +39,7 @@
     if (!wordTests.length) return false;
     for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
       var names = namesOf(e);
-      for (var i = 0; i < wordTests.length; i++) for (var j = 0; j < names.length; j++) if (wordTests[i](names[j])) return true;
+      for (var i = 0; i < wordTests.length; i++) if (wordTests[i](names)) return true;
     }
     return false;
   }

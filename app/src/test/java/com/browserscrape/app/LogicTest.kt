@@ -16,6 +16,10 @@ class LogicTest {
         assertNull(Project.parsePixels("800x"))
     }
 
+    @Test fun parsesFilterWords() {
+        assertEquals(listOf("sidebar", "object-cover size-full", "ad*"), Project.parseWords("sidebar, object-cover   size-full\nad*, sidebar"))
+    }
+
     @Test fun comparesVersions() {
         assertTrue(Updater.isNewer("0.6.0", "0.5.0"))
         assertTrue(Updater.isNewer("0.10.0", "0.9.9"))
