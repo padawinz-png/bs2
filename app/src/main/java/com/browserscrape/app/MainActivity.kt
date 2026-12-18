@@ -1393,7 +1393,7 @@ class MainActivity : AppCompatActivity() {
             result = res
             exportButton.isEnabled = true
             val effective = effectiveTab()
-            if (merging && !addSimilar) {
+            if (merging && AppSettings.loadBoth(this) && !addSimilar) {
                 // Project setting: every Load fills both the Images and the Video list.
                 val before = imageAdapter.itemCount
                 imageAdapter.merge(res.imageList(), res.url)

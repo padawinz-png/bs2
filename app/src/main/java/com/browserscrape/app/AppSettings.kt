@@ -41,6 +41,7 @@ object AppSettings {
             .putString("autoswipe_delay", delayMs.toString())
             .putBoolean("autoswipe_load", load)
             .apply()
+    fun loadBoth(context: Context) = prefs(context).getBoolean("load_both", true)
     fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
     /** The H6 title collector was removed on request; kept as a switch that is always off. */
     @Suppress("UNUSED_PARAMETER")

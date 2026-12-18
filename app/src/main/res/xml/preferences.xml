@@ -3,6 +3,12 @@
 
     <PreferenceCategory app:title="Browser" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
+            app:key="load_both"
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:title="Load images and videos together"
+            app:summary="Every Load adds new images and new videos at once, in all projects." />
+        <SwitchPreferenceCompat
             app:key="spoof_chrome"
             app:defaultValue="true"
             app:iconSpaceReserved="false"
