@@ -200,6 +200,7 @@ class ProjectActivity : AppCompatActivity() {
                     showUsers()
                 })
             }
+            row.addView(button("Rename") { renameUser(u) })
             row.addView(button("Connect") { connectUser(u) })
             if (home != null) row.addView(button("Folder name") { chooseFolderName(u) })
             if (home != null) row.addView(button("Disconnect") {
@@ -209,6 +210,37 @@ class ProjectActivity : AppCompatActivity() {
             row.addView(button("Delete") { deleteUser(u) })
             list.addView(row)
         }
+    }
+
+    /**
+     * Renames a username. Its counts, linked page and connections follow; if its files are saved
+     * under its own name, the main screen then moves them to Users/<new name> and renames them.
+     */
+    private fun renameUser(u: DownloadCounter.User) {
+        val input = android.widget.EditText(this).apply { setSingleLine(); setText(u.name); selectAll() }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Rename ${u.name}")
+            .setMessage("Files saved under this name are moved to ${project.rootDescription}/${Project.USERS_FOLDER}/<new name> and renamed to match.")
+            .setView(box)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Rename") { _, _ ->
+                val new = Project.safeFolder(input.text.toString().replace(Regex("\\s+"), " ").trim().take(100)).trim()
+                if (new.isBlank() || new == u.name) return@setPositiveButton
+                val homeBefore = UserLinks.home(this, project.id, u.name)
+                // Its files are under its own name unless it saves into another connected user's folder.
+                val ownFiles = homeBefore == null || (homeBefore.projectId == project.id && homeBefore.name.equals(u.name, ignoreCase = true))
+                DownloadCounter.renameUser(this, project.id, u.name, new)
+                UserLinks.rename(this, project.id, u.name, new)
+                if (ownFiles && (u.hasFiles || u.images < 0)) {
+                    save()
+                    FolderRenamer.pending = FolderRenamer.Job(listOf(FolderRenamer.Source(project.id, u.name)), UserLinks.Home(project.id, new))
+                    Toast.makeText(this, "Renamed to $new. Moving its files…", Toast.LENGTH_SHORT).show()
+                    finish()
+                } else showUsers()
+            }
+            .show()
     }
 
     private fun deleteUser(u: DownloadCounter.User) {

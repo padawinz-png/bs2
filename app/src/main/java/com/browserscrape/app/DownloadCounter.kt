@@ -81,6 +81,35 @@ object DownloadCounter {
         store(c, projectId, o)
     }
 
+    /**
+     * Renames a username in the project: its counts, linked page and file numbering move to [new]
+     * (added to an existing [new] entry if there is one).
+     */
+    @Synchronized
+    fun renameUser(c: Context, projectId: String, old: String, new: String) {
+        val o = load(c, projectId)
+        val users = o.optJSONObject("users") ?: JSONObject().also { o.put("users", it) }
+        val oldKey = users.keys().asSequence().firstOrNull { it.equals(old, ignoreCase = true) }
+        val from = oldKey?.let { users.optJSONObject(it) } ?: JSONObject().put("addedAt", System.currentTimeMillis())
+        oldKey?.let { users.remove(it) }
+        val existing = users.keys().asSequence().firstOrNull { it.equals(new, ignoreCase = true) }
+        val into = existing?.let { users.optJSONObject(it).also { users.remove(existing) } } ?: JSONObject()
+        listOf("images", "videos").forEach { k -> into.put(k, into.optInt(k) + from.optInt(k)) }
+        listOf("lastAt", "addedAt").forEach { k -> maxOf(into.optLong(k), from.optLong(k)).takeIf { it > 0 }?.let { into.put(k, it) } }
+        if (!into.has("page") && from.has("page")) into.put("page", from.optString("page"))
+        users.put(new, into)
+        o.optJSONObject("last")?.let { last ->
+            for (kind in listOf("images", "videos")) {
+                val ok = old.lowercase() + "|" + kind
+                if (!last.has(ok)) continue
+                val nk = new.lowercase() + "|" + kind
+                last.put(nk, maxOf(last.optInt(nk), last.optInt(ok)))
+                last.remove(ok)
+            }
+        }
+        store(c, projectId, o)
+    }
+
     /** Removes a username from the project's list (its files are left alone). */
     @Synchronized
     fun deleteUser(c: Context, projectId: String, name: String) {

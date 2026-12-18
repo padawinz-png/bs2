@@ -64,6 +64,27 @@ object UserLinks {
         edit.apply()
     }
 
+    /** Renames a username: its connection, and any group saving under its name, follow. */
+    @Synchronized
+    fun rename(c: Context, projectId: String, old: String, new: String) {
+        val oldHome = Home(projectId, old)
+        val newValue = JSONObject().put("project", projectId).put("name", new).toString()
+        val edit = prefs(c).edit()
+        prefs(c).all.forEach { (k, v) ->
+            val h = parse(v as? String) ?: return@forEach
+            if (h.projectId == projectId && h.name.equals(old, ignoreCase = true)) edit.putString(k, newValue)
+        }
+        val oldKey = key(projectId, old)
+        prefs(c).getString(oldKey, null)?.let { v ->
+            val h = parse(v)
+            val value = if (h != null && h.projectId == oldHome.projectId && h.name.equals(old, ignoreCase = true)) newValue else v
+            edit.remove(oldKey).putString(key(projectId, new), value)
+        }
+        edit.commit()
+        val names = c.getSharedPreferences(PREFS + "_names", Context.MODE_PRIVATE)
+        names.edit().remove(oldKey).putString(key(projectId, new), new).apply()
+    }
+
     @Synchronized
     fun unlink(c: Context, projectId: String, name: String) {
         prefs(c).edit().remove(key(projectId, name)).apply()
