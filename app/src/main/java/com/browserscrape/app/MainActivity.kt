@@ -473,7 +473,7 @@ class MainActivity : AppCompatActivity() {
         videoTab = VideoTab(findViewById(R.id.video_panel), "video",
             "Press Load to collect the .mp4 videos on this page. Videos are added below the ones already listed.")
         xVideoTab = VideoTab(findViewById(R.id.x_video_panel), "X video",
-            "Open x.com, scroll to the posts you want, then press Load. Videos from every post you've scrolled past are listed, each with its real .mp4 file. Pick the quality with the Quality button.")
+            "Open x.com, scroll until the videos you want are on screen, then press Load. Only videos showing on the page are added (ads are skipped), each with its real .mp4 file. Pick the quality with the Quality button.")
         xVideoTab.panel.findViewById<Button>(R.id.btn_quality).apply {
             visibility = View.VISIBLE
             setOnClickListener { anchor ->
@@ -975,7 +975,7 @@ class MainActivity : AppCompatActivity() {
                 xVideoTab.adapter.referer = res.url
                 xVideoTab.adapter.currentFolder = currentFolderName
                 val added = xVideoTab.adapter.merge(found.map { it.toVideo(xQuality) })
-                status.text = if (found.isEmpty()) "No X videos found yet. Open x.com and scroll to posts with videos, then Load."
+                status.text = if (found.isEmpty()) "No X videos on screen. Scroll until a video is showing, then Load."
                     else "Found ${found.size} X videos, $added new"
                 render()
                 return@onSuccess
