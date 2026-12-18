@@ -49,6 +49,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var scraper: WebScraper
     private lateinit var imageAdapter: ImageAdapter
+    private lateinit var videoAdapter: VideoAdapter
+    private lateinit var videoPanel: View
     private lateinit var downloader: ImageDownloader
     private lateinit var project: Project
     private lateinit var projectButton: Button
@@ -114,6 +116,7 @@ class MainActivity : AppCompatActivity() {
         togglePageButton = findViewById(R.id.btn_toggle_page)
         exportButton = findViewById(R.id.btn_export)
         imagePanel = findViewById(R.id.image_panel)
+        videoPanel = findViewById(R.id.video_panel)
         h6Row = findViewById(R.id.h6_row)
         imageList = findViewById(R.id.image_list)
 
@@ -125,6 +128,7 @@ class MainActivity : AppCompatActivity() {
         projectButton = findViewById(R.id.btn_project)
         projectButton.setOnClickListener { showProjectMenu(it) }
         setUpImages()
+        setUpVideos()
         setUpPicker()
         findViewById<View>(R.id.btn_collapse).setOnClickListener {
             setPanel(if (panel == Panel.MIN) Panel.NORMAL else Panel.MIN)
@@ -211,6 +215,7 @@ class MainActivity : AppCompatActivity() {
         if (project.id != previousId) {
             if (autoRunning) setAutoswipe(false)
             setFolderName(null)
+            videoAdapter.clear()
             openProjectSite()
         }
     }
@@ -445,6 +450,73 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("Download") { _, _ -> downloadImages(all) }
                 .show()
         }
+    }
+
+    private fun setUpVideos() {
+        videoAdapter = VideoAdapter(
+            onPlay = { v -> VideoPlayer.show(this, v.src, imageAdapter.referer.ifBlank { scraper.currentUrl.orEmpty() }, webView.settings.userAgentString) },
+            onChanged = { updateVideoHeader() },
+        )
+        findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.video_list).apply {
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@MainActivity)
+            adapter = videoAdapter
+        }
+        findViewById<Button>(R.id.btn_load_videos).setOnClickListener { loadImages() }
+        findViewById<Button>(R.id.btn_clear_videos).setOnClickListener { videoAdapter.clear() }
+        findViewById<Button>(R.id.btn_select_all_videos).setOnClickListener { videoAdapter.selectAll(!videoAdapter.allSelected) }
+        findViewById<Button>(R.id.btn_download_selected_videos).setOnClickListener { downloadVideos(videoAdapter.selected) }
+        findViewById<Button>(R.id.btn_remove_selected_videos).setOnClickListener { videoAdapter.removeSelected() }
+        findViewById<Button>(R.id.btn_download_all_videos).setOnClickListener {
+            val all = videoAdapter.visible
+            if (all.isEmpty()) return@setOnClickListener
+            MaterialAlertDialogBuilder(this)
+                .setMessage("Download all ${all.size} videos to ${project.folderDescription}?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Download") { _, _ -> downloadVideos(all) }
+                .show()
+        }
+        updateVideoHeader()
+    }
+
+    private fun updateVideoHeader() {
+        val n = videoAdapter.selected.size
+        val total = videoAdapter.itemCount
+        findViewById<TextView>(R.id.video_count).text = if (total > 0) "$total video${if (total == 1) "" else "s"}" else ""
+        findViewById<View>(R.id.video_empty).visibility = if (total == 0) View.VISIBLE else View.GONE
+        findViewById<Button>(R.id.btn_select_all_videos).text = if (videoAdapter.allSelected) "Select none" else "Select all"
+        findViewById<Button>(R.id.btn_download_selected_videos).apply {
+            isEnabled = n > 0
+            text = if (n > 0) "Download selected ($n)" else "Download selected"
+        }
+        findViewById<Button>(R.id.btn_remove_selected_videos).apply {
+            isEnabled = n > 0
+            text = if (n > 0) "Remove selected ($n)" else "Remove selected"
+        }
+    }
+
+    private fun downloadVideos(list: List<VideoAdapter.Video>) {
+        if (list.isEmpty()) return
+        val needsPermission = project.downloadFolderUri == null && Build.VERSION.SDK_INT < 29 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            pendingDownload = { downloadVideos(list) }
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        downloader.download(
+            list.map { ImageAdapter.Image(it.src, "", 0, 0) }, project,
+            imageAdapter.referer.ifBlank { scraper.currentUrl.orEmpty() }, { "video/mp4" }, videoAdapter::folderOf,
+            onStatus = { status.text = it },
+            onDone = { ok, failed ->
+                val where = project.folderDescription
+                status.text = when {
+                    project.downloadFolderUri == null && failed == 0 -> "Downloading $ok video${if (ok == 1) "" else "s"} to $where"
+                    failed == 0 -> "Saved $ok video${if (ok == 1) "" else "s"} to $where"
+                    else -> "Saved $ok, $failed failed ($where)"
+                }
+                Toast.makeText(this, status.text, Toast.LENGTH_SHORT).show()
+            },
+        )
     }
 
     /** Scrapes the page as it is now, keeping the images already listed and adding new ones below. */
@@ -797,10 +869,18 @@ class MainActivity : AppCompatActivity() {
             // The project's folder class found a name on this page: use it for images loaded now.
             json.optString("folderName").takeIf { it.isNotBlank() && it != "null" }?.let { currentFolderName = it }
             imageAdapter.currentFolder = currentFolderName
+            videoAdapter.currentFolder = currentFolderName
             json.put("folderName", currentFolderName ?: JSONObject.NULL)
             val res = ScrapeResult(json)
             result = res
             exportButton.isEnabled = true
+            if (merging && currentTab() == ScrapeResult.Tab.VIDEO) {
+                // Load on the Video tab collects videos only; the Images tab keeps its list.
+                val added = videoAdapter.merge(res.videoList())
+                status.text = "Found ${res.videoList().size} videos, $added new"
+                render()
+                return@onSuccess
+            }
             if (merging) imageAdapter.merge(res.imageList(), res.url)
             else imageAdapter.submit(res.imageList(), res.url)
             if (addSimilar) {
@@ -830,8 +910,9 @@ class MainActivity : AppCompatActivity() {
     // ---- Autoswiper ----
 
     private fun setUpAutoswiper() {
-        findViewById<View>(R.id.btn_swipe_prev).setOnClickListener { setSwipeDirection(next = false); if (!autoRunning) swipePage(false) }
-        findViewById<View>(R.id.btn_swipe_next).setOnClickListener { setSwipeDirection(next = true); if (!autoRunning) swipePage(true) }
+        // The arrows only choose the direction; swiping happens after Start.
+        findViewById<View>(R.id.btn_swipe_prev).setOnClickListener { setSwipeDirection(next = false) }
+        findViewById<View>(R.id.btn_swipe_next).setOnClickListener { setSwipeDirection(next = true) }
         findViewById<Button>(R.id.btn_autoswipe).setOnClickListener { setAutoswipe(!autoRunning) }
     }
 
@@ -907,6 +988,7 @@ class MainActivity : AppCompatActivity() {
     private fun setFolderName(name: String?) {
         currentFolderName = name
         imageAdapter.currentFolder = name
+        videoAdapter.currentFolder = name
         result?.json?.put("folderName", name ?: JSONObject.NULL)
         if (currentTab() == ScrapeResult.Tab.SUMMARY) render()
     }
@@ -924,8 +1006,11 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         val tab = currentTab() ?: ScrapeResult.Tab.SUMMARY
         val showImages = tab == ScrapeResult.Tab.IMAGES && (result != null || imageAdapter.itemCount > 0)
+        val showVideos = tab == ScrapeResult.Tab.VIDEO
         imagePanel.visibility = if (showImages) View.VISIBLE else View.GONE
-        textScroll.visibility = if (showImages) View.GONE else View.VISIBLE
+        videoPanel.visibility = if (showVideos) View.VISIBLE else View.GONE
+        textScroll.visibility = if (showImages || showVideos) View.GONE else View.VISIBLE
+        if (showVideos) return
         if (tab == ScrapeResult.Tab.H6_LIST) {
             resultText.text = h6.display()
             return

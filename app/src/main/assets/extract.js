@@ -79,6 +79,34 @@
     images.push({ src: abs(src), alt: clean(img.alt), width: img.naturalWidth || 0, height: img.naturalHeight || 0 });
   });
 
+  // .mp4 videos: <video> and <source> tags, links, data attributes, and files the page has fetched.
+  // Streams (blob: URLs) can't be saved, so they are skipped.
+  var videos = [], seenVideos = {};
+  function addVideo(u, poster) {
+    if (!u) return;
+    u = abs(u);
+    if (u.indexOf('blob:') === 0 || u.indexOf('data:') === 0 || !/\.mp4([?#]|$)/i.test(u)) return;
+    if (seenVideos[u] || videos.length >= MAX_ITEMS) return;
+    seenVideos[u] = 1;
+    videos.push({ src: u, poster: poster ? abs(poster) : '' });
+  }
+  function blockVideo(u) { if (u) seenVideos[abs(u)] = 1; } // inside a blocked area: never list it
+  document.querySelectorAll('video').forEach(function (v) {
+    if (inBlockedArea(v)) {
+      blockVideo(v.currentSrc || v.getAttribute('src'));
+      v.querySelectorAll('source').forEach(function (s) { blockVideo(s.getAttribute('src')); });
+      return;
+    }
+    addVideo(v.currentSrc || v.getAttribute('src'), v.poster);
+    v.querySelectorAll('source').forEach(function (s) { addVideo(s.getAttribute('src'), v.poster); });
+  });
+  document.querySelectorAll('a[href]').forEach(function (a) { if (inBlockedArea(a)) blockVideo(a.href); else addVideo(a.href, ''); });
+  document.querySelectorAll('[data-src], [data-video], [data-url], [data-mp4]').forEach(function (el) {
+    if (inBlockedArea(el)) return;
+    ['data-src', 'data-video', 'data-url', 'data-mp4'].forEach(function (k) { addVideo(el.getAttribute(k), ''); });
+  });
+  try { performance.getEntriesByType('resource').forEach(function (e) { addVideo(e.name, ''); }); } catch (e) {}
+
   var tables = [];
   document.querySelectorAll('table').forEach(function (table, i) {
     if (i >= 50) return;
@@ -136,6 +164,7 @@
     headings: headings,
     links: links,
     images: images,
+    videos: videos,
     tables: tables,
     jsonLd: jsonLd,
     selector: selector,

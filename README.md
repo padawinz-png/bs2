@@ -23,6 +23,10 @@ Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages s
 
 Shows the page's images as a grid of thumbnails, each with its real resolution (read from the image file), file type and size. Tap a thumbnail to see the image full size; swipe left or right for the next or previous image, pinch to zoom. Tick images (or long-press a thumbnail) to download or remove them; the ⊘ button blocks one. **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
 
+## Video tab
+
+Collects `.mp4` videos. Open the **Video** tab and press its own **Load** button (or the top Load, or the autoswiper): the videos on the page are added below the ones already listed, without duplicates. Images aren't changed while the Video tab is open. Videos come from `<video>`/`<source>` tags, links to .mp4 files, `data-src`/`data-video`/`data-url`/`data-mp4` attributes, and .mp4 files the page has fetched. Streamed videos (`blob:` addresses) can't be saved and are skipped. Tap a video to play it; tick videos to **Download selected**, **Remove selected**, or use **Download all** and **Clear**. Downloads go to the project's folder, in the folder-name subfolder that was current when the video was loaded.
+
 ## H6 title list
 
 **Collect H6** scrapes the page as it is now and adds every H6 heading to a running list, in the order they appear on the page. Press it again after scrolling or loading more (via **Show page**), and only titles not already in the list are added at the bottom. The list is kept between app launches. **Export H6** saves it as a CSV file (number, title, page URL, time) wherever you choose; **Clear** empties it.
@@ -50,7 +54,7 @@ On the Images tab, tick images and tap **Download selected**, or tap **Download 
 
 ## Autoswiper
 
-Left of the top **Load** button: **‹ Start ›**. The arrows swipe the page once (like a finger swipe, for sites with a swipeable gallery) and set the direction; the highlighted arrow is the current direction. **Start** repeats: swipe, wait, Load (new images are added below the ones listed), swipe again, until you tap **Stop**. Set the wait under Settings › Browser › Autoswiper delay.
+Left of the top **Load** button: **‹ Start ›**. The arrows only set the direction (the highlighted arrow is the current one); they don't swipe. **Start** repeats: swipe (like a finger swipe, for sites with a swipeable gallery), wait, Load, swipe again, until you tap **Stop**. Each Load adds to the tab that is open: new images on the Images tab, new videos on the Video tab. Set the wait under Settings › Browser › Autoswiper delay.
 
 ## Pick tool
 

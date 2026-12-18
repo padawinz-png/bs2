@@ -15,12 +15,13 @@ class ScrapeResult(val json: JSONObject) {
     private val selected: JSONArray? get() = json.optJSONArray("selected")
 
     enum class Tab(val label: String) {
-        SUMMARY("Summary"), IMAGES("Images"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
+        SUMMARY("Summary"), IMAGES("Images"), VIDEO("Video"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
         LINKS("Links"), HEADINGS("Headings"), TABLES("Tables"), JSON("JSON")
     }
 
     fun format(tab: Tab): String = when (tab) {
         Tab.SUMMARY -> summary()
+        Tab.VIDEO -> "" // shown by MainActivity as a list
         Tab.H6_LIST -> "" // shown by MainActivity from H6Collector
         Tab.SELECTED -> selectedText()
         Tab.TEXT -> json.optString("text").ifBlank { "(no text)" } +
@@ -37,6 +38,11 @@ class ScrapeResult(val json: JSONObject) {
         val arr = selected ?: return emptyList()
         return (0 until arr.length()).map { arr.getJSONObject(it).optString("src") }
             .filter { it.isNotBlank() }.distinct().map { ImageAdapter.Image(it, "", 0, 0) }
+    }
+
+    fun videoList(): List<VideoAdapter.Video> {
+        val arr = json.optJSONArray("videos") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.map { VideoAdapter.Video(it.optString("src"), it.optString("poster")) }
     }
 
     fun imageList(): List<ImageAdapter.Image> = (0 until images.length()).map {
@@ -63,6 +69,7 @@ class ScrapeResult(val json: JSONObject) {
             json.optString("selectorError").takeIf { it.isNotBlank() && it != "null" }?.let { appendLine("Selector error: $it") }
             appendLine("Links: ${links.length()}")
             appendLine("Images: ${images.length()}")
+            appendLine("Videos (.mp4): ${json.optJSONArray("videos")?.length() ?: 0}")
             appendLine("Headings: ${headings.length()}")
             appendLine("Tables: ${tables.length()}")
             appendLine("Structured data blocks (JSON-LD): ${json.optJSONArray("jsonLd")?.length() ?: 0}")
