@@ -16,7 +16,9 @@ object AppSettings {
 
     fun prefs(context: Context): SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
 
-    fun showSelector(context: Context) = prefs(context).getBoolean(SHOW_SELECTOR, true)
+    /** The CSS selector field was removed on request; kept as a switch that is always off. */
+    @Suppress("UNUSED_PARAMETER")
+    fun showSelector(context: Context) = false
     /** Wait between the autoswiper's swipe and its Load, in milliseconds. */
     fun autoswipeDelayMs(context: Context): Long =
         prefs(context).getString("autoswipe_delay", "1500")?.toLongOrNull() ?: 1500L
@@ -28,15 +30,19 @@ object AppSettings {
     /** Autoswiper swipes up/down instead of left/right. */
     fun autoswipeVertical(context: Context) = prefs(context).getString("autoswipe_axis", "horizontal") == "vertical"
     fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
-    fun h6Enabled(context: Context) = prefs(context).getBoolean(H6_ENABLED, true)
+    /** The H6 title collector was removed on request; kept as a switch that is always off. */
+    @Suppress("UNUSED_PARAMETER")
+    fun h6Enabled(context: Context) = false
+
+    /** The only tabs the app offers. */
+    val OFFERED_TABS = listOf(ScrapeResult.Tab.SUMMARY, ScrapeResult.Tab.IMAGES, ScrapeResult.Tab.VIDEO)
 
     fun tabKey(tab: ScrapeResult.Tab) = "tab_${tab.name}"
 
     /** Tabs ticked in Settings, minus those whose feature is switched off. Never empty. */
     fun visibleTabs(context: Context): List<ScrapeResult.Tab> {
         val p = prefs(context)
-        return ScrapeResult.Tab.entries.filter { tab ->
-            tab != ScrapeResult.Tab.X_VIDEO && tab != ScrapeResult.Tab.IG_VIDEO &&
+        return OFFERED_TABS.filter { tab ->
                 p.getBoolean(tabKey(tab), true) &&
                 (tab != ScrapeResult.Tab.H6_LIST || h6Enabled(context)) &&
                 (tab != ScrapeResult.Tab.SELECTED || showSelector(context))

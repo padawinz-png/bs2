@@ -334,7 +334,8 @@ class MainActivity : AppCompatActivity() {
         if (panel == Panel.FULL) return
         val full = if (projectMode) View.GONE else View.VISIBLE
         findViewById<View>(R.id.url_row).visibility = full
-        findViewById<View>(R.id.action_row).visibility = full
+        // The menu under the address bar was removed on request.
+        findViewById<View>(R.id.action_row).visibility = View.GONE
         status.visibility = full
         selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
         layoutPanels()

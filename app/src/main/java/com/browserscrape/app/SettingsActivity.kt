@@ -33,7 +33,7 @@ class SettingsActivity : AppCompatActivity() {
             setPreferencesFromResource(R.xml.preferences, rootKey)
 
             val tabsCategory = findPreference<PreferenceCategory>("tabs_category")!!
-            ScrapeResult.Tab.entries.filter { it != ScrapeResult.Tab.X_VIDEO && it != ScrapeResult.Tab.IG_VIDEO }.forEach { tab ->
+            AppSettings.OFFERED_TABS.forEach { tab ->
                 val box = CheckBoxPreference(requireContext()).apply {
                     key = AppSettings.tabKey(tab)
                     title = tab.label
@@ -41,11 +41,6 @@ class SettingsActivity : AppCompatActivity() {
                     isIconSpaceReserved = false
                 }
                 tabsCategory.addPreference(box)
-                when (tab) {
-                    ScrapeResult.Tab.H6_LIST -> box.dependency = AppSettings.H6_ENABLED
-                    ScrapeResult.Tab.SELECTED -> box.dependency = AppSettings.SHOW_SELECTOR
-                    else -> Unit
-                }
             }
 
             if (!BuildConfig.CHROME_TRACKING) {

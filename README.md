@@ -12,12 +12,7 @@ Android doesn't let one app read another app's web page directly, so there are t
 
 ## What it scrapes
 
-The page is loaded in an in-app WebView so JavaScript-rendered content is included, then `app/src/main/assets/extract.js` collects:
-title, URL, meta tags, headings, links, images, tables, JSON-LD structured data, and the full visible text.
-Type a **CSS selector** (e.g. `.price`, `h2 a`, `table.results td`) to pull just matching elements.
-
-**Show page** reveals the loaded page so you can sign in, scroll, accept cookies or click "load more", then **Re-scrape view** scrapes it as it is now.
-Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages sign in once via **Show page** (cookies are kept).
+The page is loaded in an in-app WebView so JavaScript-rendered content is included, then `app/src/main/assets/extract.js` collects the page's images, videos and a summary (title, address, counts, username, browser). There are three tabs: **Summary**, **Images** and **Video** (each can be hidden in Settings). Use the top **Load** button to scrape the page as it is now; the in-app page keeps its own sign-ins and cookies.
 
 ## Images tab
 
@@ -38,10 +33,6 @@ In a project whose base URL is x.com (or twitter.com), the **Video** tab is repl
 ## Instagram projects (Video tab = Instagram videos)
 
 In a project whose base URL is instagram.com, the **Video** tab is replaced by the Instagram video list described here, and the Images tab also gets story and highlight photos. Other projects are not affected. Works like the X video tab, for instagram.com (log in inside the app if needed). Instagram also plays videos as streams, so the app reads the post data Instagram loads (and the data built into the page), which lists real .mp4 files in a few qualities. Scroll so the posts or reels you want are on screen, or open one, then press the Video tab's **Load**. Only videos showing on the page are added, and ads are skipped. Videos inside carousels are numbered. Quality, Sort, select, download selected, remove selected and Clear work as in the other video tabs. Files are named `user_postcode_N_720p.mp4`. **Stories and highlights:** open one in the app's browser and press Load. On a story (`/stories/user/id/`) you get the story shown; on a highlight (`/stories/highlights/id/`) you get every video in that highlight, so you can pick. Without an id in the address you get all of that person's current stories. Story files are named `user_story_id_…mp4` or `user_highlight_hid_id_…mp4`. **Picking posts from a profile:** on an Instagram profile grid, each post gets a round select box in its corner (tapping it doesn't open the post). Tick the posts you want, then press **Post load** on the Images tab: every image of those posts (all images of a carousel, full size) is added to the Images tab, tagged with the post owner's username, and the ticks are cleared. If a post's data hasn't loaded yet, scroll a little or open it and try again. Photos work too: with a story or highlight open, Load on the **Images** tab adds all of its photos at full size (every photo of the highlight, not just the one showing).
-
-## H6 title list
-
-**Collect H6** scrapes the page as it is now and adds every H6 heading to a running list, in the order they appear on the page. Press it again after scrolling or loading more (via **Show page**), and only titles not already in the list are added at the bottom. The list is kept between app launches. **Export H6** saves it as a CSV file (number, title, page URL, time) wherever you choose; **Clear** empties it.
 
 ## Editions
 
@@ -80,21 +71,15 @@ A switch in the project editor. When on, every Load (top Load, the Images and Vi
 
 ## Pick tool
 
-The pointer button left of the gear turns on pick mode. Tap anything on the page and it is highlighted instead of opening (links don't navigate while picking). A bar under the page shows what you picked, with:
-- **Bigger**: select the surrounding element instead
+The pick icon (left of the settings gear) turns on pick mode: tap anything on the page and it's highlighted. Then:
 - **Add image**: add the picked image to the Images tab (it finds images under overlays too)
-- **Similar (N)**: find every element like this one on the page; their images are added to the Images tab, and the matches appear in the Selector tab
-- **Username**: use the picked text as the username. It shows in Summary as `Username: x`, new images are tagged with it (images keep the username they got when first loaded), and downloads go to `<project>/<username>/images|videos`, named `<username>1`, `<username>2`, …. The element's classes are saved to the project; under Edit project › Username from page, choose which class finds the folder name automatically on every load
-- **Check**: show the element's type (div, span…) and class names; ◀ Parent and Child ▶ step through the page structure, moving the highlight as you go
-- **Block area**: never load images from this part of the site into the Images tab. Saved in the project; unblock it under Edit project › Blocked areas › Manage
-- **Copy text**
+- **Username**: use the picked text as the username. It shows in Summary as `Username: x`, new images and videos are tagged with it, and downloads go to `<project>/<username>/images|videos`. The element's classes are saved to the project; under Edit project › Username from page, choose which class finds the username automatically on every load.
 - **Done** (or Back) leaves pick mode
 
 ## Settings
 
 The gear next to the URL field opens Settings:
-- turn the CSS selector field and the H6 collector on or off
-- tick which tabs appear in the tab bar
+- tick which of Summary, Images and Video appear in the tab bar
 - (full edition) turn Chrome tracking on
 - identify as Google Chrome 159 for Android instead of an app's built-in browser (on by default); Summary shows the spoofed browser, the real one, and what the website reads
 - clear the cache (cached pages and temporary files; projects, sign-ins and downloads are kept)
@@ -107,10 +92,6 @@ The app updates itself from the `updates` branch of this repo, which holds `upda
 To publish a new version: bump `versionCode`/`versionName` in `app/build.gradle.kts`, then run `scripts/publish-update.sh "release notes"`.
 
 Every build must be signed with the same key or Android refuses the update. Set `signing.storeFile` (and optionally `signing.storePassword`, `signing.keyAlias`, `signing.keyPassword`) in `local.properties`; the keystore is never committed.
-
-## Export
-
-**Export** button: **Share as JSON** (everything), **Share as CSV** (links, images, selector matches, one file per table), **Copy this tab**.
 
 ## Build
 

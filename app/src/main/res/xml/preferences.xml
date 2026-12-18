@@ -1,21 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <PreferenceCategory app:title="Features" app:iconSpaceReserved="false">
-        <SwitchPreferenceCompat
-            app:key="show_selector"
-            app:defaultValue="true"
-            app:iconSpaceReserved="false"
-            app:title="CSS selector field"
-            app:summary="Show the field for pulling specific elements" />
-        <SwitchPreferenceCompat
-            app:key="h6_enabled"
-            app:defaultValue="true"
-            app:iconSpaceReserved="false"
-            app:title="H6 title collector"
-            app:summary="Collect H6, Export H6 and Clear buttons, and the H6 list tab" />
-    </PreferenceCategory>
-
     <PreferenceCategory app:title="Browser" app:iconSpaceReserved="false">
         <SwitchPreferenceCompat
             app:key="spoof_chrome"

@@ -145,6 +145,7 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <HorizontalScrollView
+        android:visibility="gone"
         android:id="@+id/action_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -269,7 +270,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:enabled="false"
-                    android:text="Bigger" />
+                    android:text="Bigger" 
+                    android:visibility="gone" />
                 <Button
                     android:id="@+id/pick_add_image"
                     style="@style/Widget.Material3.Button.TonalButton"
@@ -284,7 +286,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:enabled="false"
-                    android:text="Similar" />
+                    android:text="Similar" 
+                    android:visibility="gone" />
                 <Button
                     android:id="@+id/pick_folder"
                     style="@style/Widget.Material3.Button.TonalButton"
@@ -299,21 +302,24 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:enabled="false"
-                    android:text="Check" />
+                    android:text="Check" 
+                    android:visibility="gone" />
                 <Button
                     android:id="@+id/pick_block_area"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:enabled="false"
-                    android:text="Block area" />
+                    android:text="Block area" 
+                    android:visibility="gone" />
                 <Button
                     android:id="@+id/pick_copy"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:enabled="false"
-                    android:text="Copy text" />
+                    android:text="Copy text" 
+                    android:visibility="gone" />
                 <Button
                     android:id="@+id/pick_done"
                     style="@style/Widget.Material3.Button.TextButton"
