@@ -153,13 +153,28 @@
     } catch (e) { selectorError = String(e.message || e); selected = null; }
   }
 
+  // Username: the project can have several class sets (sites put it in different places). The
+  // first set, in the project's order, with an element on screen wins; if none is on screen, the
+  // first set with any element at all.
   var folderName = null;
   if (folderClass) {
-    try {
-      var fsel = String(folderClass).trim().split(/\s+/).map(function (c) { return '.' + (window.CSS && CSS.escape ? CSS.escape(c) : c); }).join('');
-      var fel = document.querySelector(fsel);
-      if (fel) folderName = clean(fel.innerText || fel.textContent).slice(0, 100) || null;
-    } catch (e) {}
+    var sets = Array.isArray(folderClass) ? folderClass : [folderClass];
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var firstAny = null;
+    for (var si = 0; si < sets.length && !folderName; si++) {
+      try {
+        var fsel = String(sets[si]).trim().split(/\s+/).map(function (c) { return '.' + (window.CSS && CSS.escape ? CSS.escape(c) : c); }).join('');
+        var fels = document.querySelectorAll(fsel);
+        for (var fi = 0; fi < fels.length; fi++) {
+          var ft = clean(fels[fi].innerText || fels[fi].textContent).slice(0, 100);
+          if (!ft) continue;
+          var fr = fels[fi].getBoundingClientRect();
+          if (fr.width > 0 && fr.height > 0 && fr.bottom > 0 && fr.top < vh) { folderName = ft; break; }
+          if (firstAny === null) firstAny = ft;
+        }
+      } catch (e) {}
+    }
+    if (!folderName) folderName = firstAny;
   }
 
   var text = document.body ? document.body.innerText : '';

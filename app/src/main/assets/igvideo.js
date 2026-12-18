@@ -190,7 +190,7 @@
     document.querySelectorAll('script[type="application/json"], script[type="application/ld+json"]').forEach(function (s) {
       if (scannedScripts) { if (scannedScripts.has(s)) return; scannedScripts.add(s); }
       var t = s.textContent || '';
-      if (t.indexOf('video_versions') < 0 && t.indexOf('video_url') < 0) return;
+      if (t.indexOf('video_versions') < 0 && t.indexOf('video_url') < 0 && t.indexOf('image_versions2') < 0 && t.indexOf('display_url') < 0) return;
       try { scan(JSON.parse(t)); } catch (e) {}
     });
   }
@@ -248,8 +248,60 @@
     return v.user === sp.user && v.reel.indexOf('highlight:') !== 0;
   }
 
+  // Post code (shortcode) -> numeric media id: the code is the id written in base 64.
+  function codeToId(code) {
+    var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    var id = BigInt(0), b = BigInt(64);
+    code = String(code).slice(0, 11);
+    for (var i = 0; i < code.length; i++) {
+      var v = A.indexOf(code[i]);
+      if (v < 0) return '';
+      id = id * b + BigInt(v);
+    }
+    return id.toString();
+  }
+
+  function scanText(t) {
+    t = String(t || '').replace(/^for \(;;\);/, '');
+    try { scan(JSON.parse(t)); return; } catch (e) {}
+    t.split('\n').forEach(function (line) { line = line.trim(); if (line[0] === '{') { try { scan(JSON.parse(line)); } catch (e) {} } });
+  }
+
+  function fetchPost(code) {
+    var have = function () { return postPhotos[code] && postPhotos[code].length; };
+    var id = codeToId(code);
+    var api = id ? fetch('/api/v1/media/' + id + '/info/', {
+      credentials: 'include',
+      headers: { 'X-IG-App-ID': '936619743392459', 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (r) { return r.text(); }).then(scanText) : Promise.resolve();
+    return api.catch(function () {}).then(function () {
+      if (have()) return;
+      // The post's own page has its data in JSON script tags.
+      return fetch('/p/' + code + '/', { credentials: 'include' }).then(function (r) { return r.text(); }).then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('script[type="application/json"]').forEach(function (s) {
+          var t = s.textContent || '';
+          if (t.indexOf('image_versions2') >= 0 || t.indexOf('display_url') >= 0) { try { scan(JSON.parse(t)); } catch (e) {} }
+        });
+      });
+    }).catch(function () {});
+  }
+
   window.__bsIG = {
     scan: scan,
+    // Like postImages, but first fetches the data of posts Instagram hasn't loaded yet (by asking
+    // Instagram's own web API for that post, then the post's page), then calls cb(result).
+    postImagesAsync: function (codes, cb) {
+      var self = this;
+      scanEmbedded();
+      var missing = (codes || []).filter(function (c) { return !(postPhotos[c] && postPhotos[c].length); });
+      var left = missing.length;
+      if (!left) { cb(self.postImages(codes)); return; }
+      var done = function () { if (--left === 0) cb(self.postImages(codes)); };
+      missing.forEach(function (code) {
+        fetchPost(code).then(done, done);
+      });
+    },
     // All photos of the given posts (by code), in order, for the Images tab's "Post load".
     postImages: function (codes) {
       scanEmbedded();

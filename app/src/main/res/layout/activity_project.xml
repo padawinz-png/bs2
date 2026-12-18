@@ -238,7 +238,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Tap the class to use. On every load, the text of the first element with that class becomes the username for new images and videos. Downloads go into &lt;project&gt;/&lt;username&gt;/images and /videos, named after the username (alice1, alice2…). Add classes with the pick tool's Username button."
+                android:text="Tap to switch classes on or off; several can be on (sites show the username in different places). On every load the app tries them in this order and uses the first one found on screen; its text becomes the username for new images and videos. Downloads go into &lt;project&gt;/&lt;username&gt;/images and /videos, named after the username (alice1, alice2…). Add classes with the pick tool's Username button."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/folder_class_chips"

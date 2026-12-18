@@ -146,24 +146,23 @@ class ProjectActivity : AppCompatActivity() {
     private fun showFolderClasses() {
         val group = findViewById<com.google.android.material.chip.ChipGroup>(R.id.folder_class_chips)
         group.removeAllViews()
-        group.addView(com.google.android.material.chip.Chip(this).apply {
-            text = "None"
-            isCheckable = true
-            isChecked = project.folderNameClass == null
-            setOnClickListener { project = project.copy(folderNameClass = null); showFolderClasses() }
-        })
+        // Several can be on: the app tries them in this order and uses the first one found on screen.
         project.folderNameClasses.forEach { cls ->
             group.addView(com.google.android.material.chip.Chip(this).apply {
                 text = cls
                 isCheckable = true
-                isChecked = project.folderNameClass == cls
+                isChecked = cls in project.activeFolderClasses
                 isCloseIconVisible = true
-                setOnClickListener { project = project.copy(folderNameClass = cls); showFolderClasses() }
+                setOnClickListener {
+                    val on = cls !in project.activeFolderClasses
+                    val active = if (on) project.folderNameClasses.filter { it in project.activeFolderClasses || it == cls }
+                        else project.activeFolderClasses - cls
+                    project = project.copy(activeFolderClasses = active, folderNameClass = active.firstOrNull())
+                    showFolderClasses()
+                }
                 setOnCloseIconClickListener {
-                    project = project.copy(
-                        folderNameClasses = project.folderNameClasses - cls,
-                        folderNameClass = project.folderNameClass.takeIf { it != cls },
-                    )
+                    val active = project.activeFolderClasses - cls
+                    project = project.copy(folderNameClasses = project.folderNameClasses - cls, activeFolderClasses = active, folderNameClass = active.firstOrNull())
                     showFolderClasses()
                 }
             })

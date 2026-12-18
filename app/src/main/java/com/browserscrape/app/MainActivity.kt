@@ -223,7 +223,7 @@ class MainActivity : AppCompatActivity() {
         scraper.blockedAreas = project.blockedAreas.map { it.selector }
         scraper.filterWords = project.filterWords
         videoAdapter.setNameFilters(project.videoNameFilters)
-        scraper.folderClass = project.folderNameClass
+        scraper.folderClasses = project.activeFolderClasses
         scraper.instagram = project.isInstagram
         findViewById<View>(R.id.btn_post_load).visibility = if (project.isInstagram) View.VISIBLE else View.GONE
         if (project.isInstagram && Project.isInstagramUrl(webView.url.orEmpty())) webView.evaluateJavascript(igSelectScript, null)
@@ -649,25 +649,47 @@ class MainActivity : AppCompatActivity() {
      * tab, tagged with the post owner's username, then clears the ticks.
      */
     private fun loadSelectedPosts() {
-        webView.evaluateJavascript("(function(){var s=window.__bsIgSel||[];return JSON.stringify({sel:s,r:(window.__bsIG&&window.__bsIG.postImages(s))||{images:[],missing:s}});})()") { raw ->
-            val o = runCatching { JSONObject(org.json.JSONTokener(raw).nextValue() as String) }.getOrNull()
-            val sel = o?.optJSONArray("sel")?.length() ?: 0
-            if (o == null || sel == 0) {
-                Toast.makeText(this, "Tick posts on the profile grid first (the circle in each post's corner)", Toast.LENGTH_LONG).show()
-                return@evaluateJavascript
-            }
-            val r = o.optJSONObject("r") ?: JSONObject()
-            val arr = r.optJSONArray("images") ?: org.json.JSONArray()
-            val images = (0 until arr.length()).map { arr.getJSONObject(it) }
-            images.forEach { img -> img.optString("user").takeIf { it.isNotBlank() }?.let { imageAdapter.tagFolder(img.optString("src"), it) } }
-            imageAdapter.add(images.map { ImageAdapter.Image(it.optString("src"), "@" + it.optString("user"), it.optInt("width"), it.optInt("height")) })
-            val missing = r.optJSONArray("missing")?.length() ?: 0
-            webView.evaluateJavascript("window.__bsIgSelClear&&window.__bsIgSelClear()", null)
-            status.text = "Added ${images.size} images from ${sel - missing} post${if (sel - missing == 1) "" else "s"}" +
-                if (missing > 0) ". $missing post${if (missing == 1) "" else "s"} had no data yet: scroll down a bit so Instagram loads them, or open the post, then try again." else ""
-            Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
-            showTab(ScrapeResult.Tab.IMAGES)
+        status.text = "Loading the selected posts…"
+        // Async in the page (it may have to fetch posts Instagram hasn't loaded); the answer comes back through BSIg.
+        webView.evaluateJavascript(
+            "(function(){var s=(window.__bsIgSel||[]).slice();" +
+                "if(!s.length){BSIg.onPostImages(JSON.stringify({sel:[]}));return;}" +
+                "if(!window.__bsIG){BSIg.onPostImages(JSON.stringify({sel:s,r:{images:[],missing:s}}));return;}" +
+                "window.__bsIG.postImagesAsync(s,function(r){BSIg.onPostImages(JSON.stringify({sel:s,r:r}));});})()",
+            null,
+        )
+    }
+
+    /** Receives the images of the ticked Instagram posts (called by igvideo.js on a background thread). */
+    private inner class IgBridge {
+        @android.webkit.JavascriptInterface
+        fun onPostImages(json: String) {
+            runOnUiThread { runCatching { onPostImages(JSONObject(json)) } }
         }
+    }
+
+    private fun onPostImages(o: JSONObject) {
+        val sel = o.optJSONArray("sel")?.length() ?: 0
+        if (sel == 0) {
+            status.text = ""
+            Toast.makeText(this, "Tick posts on the profile grid first (the circle in each post's corner)", Toast.LENGTH_LONG).show()
+            return
+        }
+        val r = o.optJSONObject("r") ?: JSONObject()
+        val arr = r.optJSONArray("images") ?: org.json.JSONArray()
+        val images = (0 until arr.length()).map { arr.getJSONObject(it) }
+        images.forEach { img -> img.optString("user").takeIf { it.isNotBlank() }?.let { imageAdapter.tagFolder(img.optString("src"), it) } }
+        val before = imageAdapter.itemCount
+        imageAdapter.add(images.map { ImageAdapter.Image(it.optString("src"), "@" + it.optString("user"), it.optInt("width"), it.optInt("height")) })
+        val shown = imageAdapter.itemCount - before
+        val missing = r.optJSONArray("missing")?.length() ?: 0
+        webView.evaluateJavascript("window.__bsIgSelClear&&window.__bsIgSelClear()", null)
+        val loaded = sel - missing
+        status.text = "Added ${images.size} images from $loaded post${if (loaded == 1) "" else "s"}" +
+            (if (shown < images.size) " (${images.size - shown} already listed or hidden by the project's size, resolution or block settings)" else "") +
+            (if (missing > 0) ". $missing post${if (missing == 1) "" else "s"} couldn't be loaded." else "")
+        Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
+        showTab(ScrapeResult.Tab.IMAGES)
     }
 
     private fun updateImageHeader() {
@@ -748,6 +770,7 @@ class MainActivity : AppCompatActivity() {
     private fun setUpPicker() {
         // Must be registered before the first page loads, or the page can't see it.
         webView.addJavascriptInterface(PickBridge(), "BSPick")
+        webView.addJavascriptInterface(IgBridge(), "BSIg")
         scraper.onPageLoaded = {
             if (pickMode) webView.evaluateJavascript(pickScript, null)
             if (project.isInstagram) webView.evaluateJavascript(igSelectScript, null)

@@ -76,7 +76,7 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
     var filterWords: List<String> = emptyList()
 
     /** Class names whose element's text becomes the folder name (the project's chosen folder class), or null. */
-    var folderClass: String? = null
+    var folderClasses: List<String> = emptyList()
     /** Instagram features (Instagram tab, story photos in Images) only in Instagram projects. */
     var instagram: Boolean = false
 
@@ -115,7 +115,7 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
         val areas = org.json.JSONArray(blockedAreas).toString()
         webView.evaluateJavascript(script.replace("__SELECTOR__", selectorLiteral).replace("__BLOCKED_AREAS__", areas)
             .replace("__FILTER_WORDS__", org.json.JSONArray(filterWords).toString())
-            .replace("__FOLDER_CLASS__", folderClass?.let { JSONObject.quote(it) } ?: "null")
+            .replace("__FOLDER_CLASS__", if (folderClasses.isEmpty()) "null" else org.json.JSONArray(folderClasses).toString())
             .replace("__INSTAGRAM__", instagram.toString())) { raw ->
             val result = runCatching {
                 if (raw == null || raw == "null") error("The page returned no data")

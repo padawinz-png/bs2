@@ -28,6 +28,8 @@ data class Project(
     val folderNameClasses: List<String> = emptyList(),
     /** Which of those sets the folder name automatically on each load, or null for none. */
     val folderNameClass: String? = null,
+    /** Which saved class sets are used to read the username, in order of priority (several can be on). */
+    val activeFolderClasses: List<String> = listOfNotNull(folderNameClass),
     val minBytes: Long = 0,
     val minPixels: Long = 0,
     /** What the user typed for the resolution minimum, e.g. "800x600", shown back in the editor. */
@@ -45,7 +47,8 @@ data class Project(
         .put("videoNameFilters", JSONArray(videoNameFilters))
         .put("loadImagesAndVideos", loadImagesAndVideos)
         .put("folderNameClasses", JSONArray(folderNameClasses))
-        .put("folderNameClass", folderNameClass ?: JSONObject.NULL)
+        .put("folderNameClass", activeFolderClasses.firstOrNull() ?: JSONObject.NULL)
+        .put("activeFolderClasses", JSONArray(activeFolderClasses))
         .put("blockedAreas", JSONArray().apply {
             blockedAreas.forEach { put(JSONObject().put("selector", it.selector).put("label", it.label)) }
         })
@@ -81,6 +84,8 @@ data class Project(
             } ?: emptyList(),
             folderNameClasses = o.optJSONArray("folderNameClasses")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             folderNameClass = o.optString("folderNameClass").takeIf { it.isNotEmpty() && it != "null" },
+            activeFolderClasses = o.optJSONArray("activeFolderClasses")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+                ?: listOfNotNull(o.optString("folderNameClass").takeIf { it.isNotEmpty() && it != "null" }),
             filterWords = o.optJSONArray("filterWords")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             loadImagesAndVideos = o.optBoolean("loadImagesAndVideos"),
             videoNameFilters = o.optJSONArray("videoNameFilters")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
@@ -198,10 +203,11 @@ object ProjectStore {
         }
     }
 
-    /** Saves class names for folder-name detection; the first one saved becomes the active one. */
+    /** Saves class names for reading the username; each newly picked one is switched on too. */
     fun addFolderClass(c: Context, id: String, classes: String) = get(c, id)?.let { p ->
         val list = if (classes in p.folderNameClasses) p.folderNameClasses else p.folderNameClasses + classes
-        save(c, p.copy(folderNameClasses = list, folderNameClass = p.folderNameClass ?: classes))
+        val active = if (classes in p.activeFolderClasses) p.activeFolderClasses else p.activeFolderClasses + classes
+        save(c, p.copy(folderNameClasses = list, activeFolderClasses = active))
     }
 
     fun blockArea(c: Context, id: String, area: BlockedArea) = get(c, id)?.let { p ->
