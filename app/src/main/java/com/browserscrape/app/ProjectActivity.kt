@@ -72,6 +72,11 @@ class ProjectActivity : AppCompatActivity() {
         if (project.minBytes > 0) minKb.setText((project.minBytes / 1024).toString())
         minRes.setText(project.minResolutionText)
         showFilters()
+        showVideoFilters()
+        findViewById<Button>(R.id.btn_add_video_filter).setOnClickListener { addVideoFilter() }
+        findViewById<android.widget.EditText>(R.id.video_filter_input).setOnEditorActionListener { _, id, _ ->
+            if (id == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { addVideoFilter(); true } else false
+        }
         showFolderClasses()
         findViewById<Button>(R.id.btn_add_filter).setOnClickListener { addFilter() }
         filterInput.setOnEditorActionListener { _, id, _ ->
@@ -107,6 +112,30 @@ class ProjectActivity : AppCompatActivity() {
         project = project.copy(filterWords = (project.filterWords + words).distinct())
         filterInput.setText("")
         showFilters()
+    }
+
+    private fun addVideoFilter() {
+        val input = findViewById<android.widget.EditText>(R.id.video_filter_input)
+        val words = Project.parseWords(input.text.toString())
+        if (words.isEmpty()) return
+        project = project.copy(videoNameFilters = (project.videoNameFilters + words).distinct())
+        input.setText("")
+        showVideoFilters()
+    }
+
+    private fun showVideoFilters() {
+        val group = findViewById<com.google.android.material.chip.ChipGroup>(R.id.video_filter_chips)
+        group.removeAllViews()
+        project.videoNameFilters.forEach { word ->
+            group.addView(com.google.android.material.chip.Chip(this).apply {
+                text = word
+                isCloseIconVisible = true
+                setOnCloseIconClickListener {
+                    project = project.copy(videoNameFilters = project.videoNameFilters - word)
+                    showVideoFilters()
+                }
+            })
+        }
     }
 
     private fun showFolderClasses() {

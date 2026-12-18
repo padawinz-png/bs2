@@ -211,6 +211,7 @@ class MainActivity : AppCompatActivity() {
         imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
         scraper.blockedAreas = project.blockedAreas.map { it.selector }
         scraper.filterWords = project.filterWords
+        videoAdapter.setNameFilters(project.videoNameFilters)
         scraper.folderClass = project.folderNameClass
         if (project.id != previousId) {
             if (autoRunning) setAutoswipe(false)
@@ -482,8 +483,12 @@ class MainActivity : AppCompatActivity() {
     private fun updateVideoHeader() {
         val n = videoAdapter.selected.size
         val total = videoAdapter.itemCount
-        findViewById<TextView>(R.id.video_count).text = if (total > 0) "$total video${if (total == 1) "" else "s"}" else ""
-        findViewById<View>(R.id.video_empty).visibility = if (total == 0) View.VISIBLE else View.GONE
+        val hidden = videoAdapter.hiddenCount
+        findViewById<TextView>(R.id.video_count).text = listOfNotNull(
+            "$total video${if (total == 1) "" else "s"}".takeIf { total > 0 || hidden > 0 },
+            "$hidden filtered".takeIf { hidden > 0 },
+        ).joinToString(" · ")
+        findViewById<View>(R.id.video_empty).visibility = if (total == 0 && hidden == 0) View.VISIBLE else View.GONE
         findViewById<Button>(R.id.btn_select_all_videos).text = if (videoAdapter.allSelected) "Select none" else "Select all"
         findViewById<Button>(R.id.btn_download_selected_videos).apply {
             isEnabled = n > 0

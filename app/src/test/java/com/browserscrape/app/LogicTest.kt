@@ -39,4 +39,14 @@ class LogicTest {
         assertNull(CurrentPage.normalize("cheap flights"))
         assertEquals("http://x.org", CurrentPage.normalize("http://x.org"))
     }
+
+    @Test
+    fun videoNameFilter() {
+        assertEquals("clip_720p.mp4", Project.fileNameOf("https://x.com/v/clip_720p.mp4?token=a_240p#t"))
+        assertTrue(Project.videoNameMatches("clip_240P.mp4", "_240p"))
+        assertFalse(Project.videoNameMatches("clip_source.mp4", "_240p"))
+        assertTrue(Project.videoNameMatches("preview_clip.mp4", "preview*"))
+        assertTrue(Project.videoNameMatches("clip_1080p.mp4", "_*0p"))
+        assertFalse(Project.videoNameMatches("clip.mp4", "a.b"))
+    }
 }

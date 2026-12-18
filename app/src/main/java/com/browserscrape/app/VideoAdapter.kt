@@ -29,7 +29,10 @@ class VideoAdapter(
 
     private data class Info(val width: Int, val height: Int, val bytes: Long, val durationMs: Long)
 
+    /** Every collected video; [videos] is what the name filter lets through. */
+    private var all: List<Video> = emptyList()
     private var videos: List<Video> = emptyList()
+    private var nameFilters: List<String> = emptyList()
     private val selectedSrcs = LinkedHashSet<String>()
     private val folderBySrc = HashMap<String, String>()
     private val infos = HashMap<String, Info>()
@@ -44,6 +47,22 @@ class VideoAdapter(
     var currentFolder: String? = null
 
     val visible: List<Video> get() = videos
+    /** How many collected videos the project's file name filter hides. */
+    val hiddenCount: Int get() = all.size - videos.size
+
+    fun setNameFilters(filters: List<String>) {
+        if (filters == nameFilters) return
+        nameFilters = filters
+        refresh()
+    }
+
+    private fun refresh() {
+        videos = all.filter { v -> val n = Project.fileNameOf(v.src); nameFilters.none { Project.videoNameMatches(n, it) } }
+        val shown = videos.mapTo(HashSet()) { it.src }
+        selectedSrcs.retainAll(shown)
+        notifyDataSetChanged()
+        onChanged()
+    }
     val selected: List<Video> get() = videos.filter { it.src in selectedSrcs }
     val allSelected: Boolean get() = videos.isNotEmpty() && videos.all { it.src in selectedSrcs }
 
@@ -51,16 +70,17 @@ class VideoAdapter(
 
     /** Keeps the videos already listed and adds new ones at the end. Returns how many were new. */
     fun merge(list: List<Video>): Int {
-        val known = videos.mapTo(HashSet()) { it.src }
+        val known = all.mapTo(HashSet()) { it.src }
         val added = list.filter { known.add(it.src) }
         currentFolder?.let { f -> added.forEach { folderBySrc.putIfAbsent(it.src, f) } }
-        videos = videos + added
-        notifyDataSetChanged()
-        onChanged()
-        return added.size
+        all = all + added
+        val before = videos.size
+        refresh()
+        return videos.size - before
     }
 
     fun clear() {
+        all = emptyList()
         videos = emptyList()
         selectedSrcs.clear()
         notifyDataSetChanged()
@@ -74,10 +94,9 @@ class VideoAdapter(
     }
 
     fun removeSelected() {
-        videos = videos.filterNot { it.src in selectedSrcs }
+        all = all.filterNot { it.src in selectedSrcs }
         selectedSrcs.clear()
-        notifyDataSetChanged()
-        onChanged()
+        refresh()
     }
 
     fun shutdown() = pool.shutdownNow()
@@ -91,7 +110,7 @@ class VideoAdapter(
         val v = videos[position]
         val uri = Uri.parse(v.src)
         val info = infos[v.src]
-        h.name.text = uri.lastPathSegment ?: v.src
+        h.name.text = Project.fileNameOf(v.src).ifEmpty { v.src }
         h.resolution.text = when {
             info != null && info.width > 0 -> "${info.width} × ${info.height}"
             v.pageWidth > 0 -> "${v.pageWidth} × ${v.pageHeight}"

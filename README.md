@@ -27,6 +27,8 @@ Shows the page's images as a grid of thumbnails, each with its real resolution (
 
 Collects `.mp4` videos. Open the **Video** tab and press its own **Load** button (or the top Load, or the autoswiper): the videos on the page are added below the ones already listed, without duplicates. Images aren't changed while the Video tab is open. Videos come from `<video>`/`<source>` tags, links to .mp4 files, `data-src`/`data-video`/`data-url`/`data-mp4` attributes, and .mp4 files the page has fetched. Streamed videos (`blob:` addresses) can't be saved and are skipped. Each video shows its resolution, and below it the type, file size, length, site and folder (measured in the background, like images). Tap a video to play it; tick videos to **Download selected**, **Remove selected**, or use **Download all** and **Clear**. Downloads go to the project's folder, in the folder-name subfolder that was current when the video was loaded.
 
+**Video file name filter** (in the project editor): videos whose file name contains any entry are hidden from the Video tab (case ignored, `*` matches anything). Example: with `clip_240p.mp4`, `clip_720p.mp4` and `clip_source.mp4`, add `_240p` and `_720p` to keep only the source file. The header shows how many are filtered; removing a filter brings them back.
+
 ## H6 title list
 
 **Collect H6** scrapes the page as it is now and adds every H6 heading to a running list, in the order they appear on the page. Press it again after scrolling or loading more (via **Show page**), and only titles not already in the list are added at the bottom. The list is kept between app launches. **Export H6** saves it as a CSV file (number, title, page URL, time) wherever you choose; **Clear** empties it.

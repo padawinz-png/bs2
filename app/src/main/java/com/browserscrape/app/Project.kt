@@ -20,6 +20,8 @@ data class Project(
     val blockedAreas: List<BlockedArea> = emptyList(),
     /** Words matched against tag, id, class and name of an image's surrounding elements. */
     val filterWords: List<String> = emptyList(),
+    /** Video file names containing any of these (case ignored, * = anything) are hidden in the Video tab. */
+    val videoNameFilters: List<String> = emptyList(),
     /** Class names saved with the pick tool's "Folder name" button, e.g. "post-title text-lg". */
     val folderNameClasses: List<String> = emptyList(),
     /** Which of those sets the folder name automatically on each load, or null for none. */
@@ -38,6 +40,7 @@ data class Project(
         .put("baseUrl", baseUrl)
         .put("blockedImages", JSONArray(blockedImages.toList()))
         .put("filterWords", JSONArray(filterWords))
+        .put("videoNameFilters", JSONArray(videoNameFilters))
         .put("folderNameClasses", JSONArray(folderNameClasses))
         .put("folderNameClass", folderNameClass ?: JSONObject.NULL)
         .put("blockedAreas", JSONArray().apply {
@@ -68,6 +71,7 @@ data class Project(
             folderNameClasses = o.optJSONArray("folderNameClasses")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             folderNameClass = o.optString("folderNameClass").takeIf { it.isNotEmpty() && it != "null" },
             filterWords = o.optJSONArray("filterWords")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            videoNameFilters = o.optJSONArray("videoNameFilters")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             minBytes = o.optLong("minBytes"),
             minPixels = o.optLong("minPixels"),
             minResolutionText = o.optString("minResolutionText"),
@@ -80,6 +84,18 @@ data class Project(
             name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ").trim().take(80).trim('.', ' ')
 
         /** Splits "sidebar, ad*\nfooter" into words. */
+        /** File name of a video address, without the query, e.g. "clip_720p.mp4". */
+        fun fileNameOf(url: String): String =
+            url.substringBefore('#').substringBefore('?').trimEnd('/').substringAfterLast('/')
+
+        /** True when [fileName] contains [filter] (case ignored). A * in the filter matches anything. */
+        fun videoNameMatches(fileName: String, filter: String): Boolean {
+            val f = filter.trim()
+            if (f.isEmpty()) return false
+            val pattern = f.split('*').joinToString(".*") { Regex.escape(it) }
+            return Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(fileName)
+        }
+
         fun parseWords(text: String): List<String> =
             text.split(',', '\n', ';').map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotEmpty() }.distinct()
 
