@@ -72,7 +72,27 @@ data class Project(
     val folderDescription: String
         get() = downloadFolderLabel ?: "Downloads/BrowserScrape/$defaultFolderName"
 
+    /**
+     * Where downloads go, as folders under the storage root: the project's chosen folder, or
+     * Downloads/BrowserScrape. Users' files go to Users/<name>/images|videos (shared by every project
+     * using that root); files without a username go to the project's own images|videos folder.
+     */
+    val rootDescription: String
+        get() = downloadFolderLabel ?: "Downloads/BrowserScrape"
+
+    fun userPath(user: String, kind: String): List<String> = listOf(USERS_FOLDER, user, kind)
+
+    fun ownPath(kind: String): List<String> = if (downloadFolderUri != null) listOf(kind) else listOf(defaultFolderName, kind)
+
+    /** Where a user's files went before 0.41.0: <project folder>/<name>/images|videos. */
+    fun legacyUserPath(user: String, kind: String): List<String> =
+        if (downloadFolderUri != null) listOf(user, kind) else listOf(defaultFolderName, user, kind)
+
+    fun userFolderDescription(user: String): String = "$rootDescription/$USERS_FOLDER/$user"
+
     companion object {
+        const val USERS_FOLDER = "Users"
+
         fun fromJson(o: JSONObject) = Project(
             id = o.optString("id").ifEmpty { UUID.randomUUID().toString() },
             name = o.optString("name").ifEmpty { "Project" },

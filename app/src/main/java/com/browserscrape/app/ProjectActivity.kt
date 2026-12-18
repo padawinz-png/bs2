@@ -260,10 +260,10 @@ class ProjectActivity : AppCompatActivity() {
             .setItems(labels) { _, i ->
                 val m = members[i]
                 val newHome = UserLinks.Home(m.first, m.second)
-                val target = "${projects[m.first]?.folderDescription ?: "?"}/${Project.safeFolder(m.second)}"
+                val target = projects[m.first]?.userFolderDescription(Project.safeFolder(m.second)) ?: "?"
                 MaterialAlertDialogBuilder(this)
                     .setTitle("Use “${m.second}”?")
-                    .setMessage("The folders of all ${members.size} connected usernames are moved to $target, and their files renamed to ${Project.safeFolder(m.second)}1, ${Project.safeFolder(m.second)}2, … (numbers are kept where possible). New downloads go there too. Progress shows at the top of the main screen.")
+                    .setMessage("The folders of all ${members.size} connected usernames are moved to $target, their files renamed to ${Project.safeFolder(m.second)}1, ${Project.safeFolder(m.second)}2, … (numbers are kept where possible), and the old folders deleted once empty. New downloads go there too. Progress shows at the top of the main screen.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Rename") { _, _ ->
                         UserLinks.setHome(this, project.id, u.name, newHome)
@@ -406,7 +406,8 @@ class ProjectActivity : AppCompatActivity() {
     }
 
     private fun showFolder() {
-        folder.text = project.folderDescription
+        folder.text = "Users: ${project.rootDescription}/${Project.USERS_FOLDER}/<username>/images|videos\n" +
+            "No username: ${project.folderDescription}/images|videos"
     }
 
     private fun manageBlocked() {

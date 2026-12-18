@@ -87,7 +87,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
                     val home = user?.let { UserLinks.home(context, project.id, it) }
                     val homeProject = home?.let { h -> if (h.projectId == project.id) project else ProjectStore.get(context, h.projectId) } ?: project
                     val model = home?.let { Project.safeFolder(it.name).takeIf(String::isNotBlank) } ?: user
-                    val path = listOfNotNull(model, kind)
+                    val path = if (model != null) homeProject.userPath(model, kind) else homeProject.ownPath(kind)
                     val dest = folders.getOrPut(homeProject.id + "/" + path.joinToString("/")) { destination(homeProject, path) }
                     val prefix = model ?: project.defaultFolderName
                     val key = homeProject.id + "/" + path.joinToString("/") + "|" + prefix
@@ -112,7 +112,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
             val wasCancelled = cancelled
             main.post {
                 busy = false
-                listener.onDone(saved, failed, if (folders.size <= 1) lastWhere else project.folderDescription, wasCancelled)
+                listener.onDone(saved, failed, if (folders.size <= 1) lastWhere else project.rootDescription, wasCancelled)
             }
         }
     }
@@ -191,7 +191,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         abstract fun save(name: String, mime: String, file: File)
     }
 
-    /** The folder <project folder>/<path…>, created if needed. */
+    /** The folder <storage root>/<path…> (see [Project.userPath]), created if needed. */
     private fun destination(project: Project, path: List<String>): Dest {
         val sub = path.joinToString("/")
         val tree = project.downloadFolderUri?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }
@@ -199,9 +199,10 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
             if (tree == null || !tree.canWrite()) error("Can't write to ${project.folderDescription}. Choose the folder again in the project settings.")
             var dir: DocumentFile = tree
             for (part in path) {
-                dir = dir.findFile(part)?.takeIf { it.isDirectory } ?: dir.createDirectory(part) ?: error("Can't create the $part folder")
+                dir = dir.listFiles().firstOrNull { it.isDirectory && it.name.equals(part, ignoreCase = true) }
+                    ?: dir.createDirectory(part) ?: error("Can't create the $part folder")
             }
-            return object : Dest("${project.folderDescription}/$sub") {
+            return object : Dest("${project.rootDescription}/$sub") {
                 override fun save(name: String, mime: String, file: File) {
                     // octet-stream keeps the exact name (no extension added by the folder's app).
                     val doc = dir.createFile("application/octet-stream", name) ?: error("could not create file")
@@ -209,7 +210,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
                 }
             }.apply { dir.listFiles().mapNotNullTo(names) { it.name } }
         }
-        val relative = "BrowserScrape/${project.defaultFolderName}/$sub"
+        val relative = "BrowserScrape/$sub"
         if (Build.VERSION.SDK_INT >= 29) {
             val path = "${Environment.DIRECTORY_DOWNLOADS}/$relative/"
             val resolver = context.contentResolver

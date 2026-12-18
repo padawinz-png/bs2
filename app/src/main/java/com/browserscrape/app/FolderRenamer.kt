@@ -19,7 +19,8 @@ import java.util.concurrent.Executors
 
 /**
  * Moves the downloads of connected usernames into one folder, renamed after the chosen username:
- * <home project folder>/<name>/images|videos/<name>N.ext. Numbers are kept where they are free;
+ * <storage root>/Users/<name>/images|videos/<name>N.ext. Old folders (Users/<old name> and, from before
+ * 0.41.0, <project folder>/<old name>) are searched too, and removed once empty. Numbers are kept where they are free;
  * a clash gets the next free number. Works with a chosen folder (SAF), Downloads (MediaStore) and,
  * on old Android, plain files. Files the app can't move (e.g. created before a reinstall) are counted as failed.
  */
@@ -55,7 +56,7 @@ class FolderRenamer(private val context: Context) {
             var where = ""
             try {
                 if (homeProject == null || newPrefix.isBlank()) error("The chosen username's project no longer exists")
-                where = "${homeProject.folderDescription}/$newPrefix"
+                where = homeProject.userFolderDescription(newPrefix)
                 main.post { listener.onProgress(0f, "Looking for files…") }
                 // Every file to move, per kind.
                 data class Work(val kind: String, val from: Loc, val file: Ref, val prefix: String)
@@ -63,15 +64,20 @@ class FolderRenamer(private val context: Context) {
                 val targets = HashMap<String, Loc>()
                 val searched = LinkedHashSet<String>()
                 for (kind in KINDS) {
-                    val target = locate(homeProject, listOf(newPrefix, kind), create = false)
+                    val target = locate(homeProject, homeProject.userPath(newPrefix, kind), create = false)
+                    val seen = ArrayList<Loc>()
                     for (s in job.sources.distinctBy { it.projectId + "|" + Project.safeFolder(it.name).lowercase() }) {
                         val p = projects[s.projectId] ?: continue
                         val prefix = Project.safeFolder(s.name)
                         if (prefix.isBlank()) continue
-                        searched += "${p.folderDescription}/$prefix"
-                        val from = locate(p, listOf(prefix, kind), create = false) ?: continue
-                        if (target != null && from.sameAs(target) && prefix.equals(newPrefix, ignoreCase = true)) continue // already right
-                        from.files().sortedBy { numberOf(it.name, prefix) ?: Int.MAX_VALUE }.forEach { work += Work(kind, from, it, prefix) }
+                        for (path in listOf(p.userPath(prefix, kind), p.legacyUserPath(prefix, kind))) {
+                            searched += "${p.rootDescription}/${path.dropLast(1).joinToString("/")}"
+                            val from = locate(p, path, create = false) ?: continue
+                            if (seen.any { it.sameAs(from) }) continue // two projects sharing one Users folder
+                            seen += from
+                            if (target != null && from.sameAs(target) && prefix.equals(newPrefix, ignoreCase = true)) continue // already right
+                            from.files().sortedBy { numberOf(it.name, prefix) ?: Int.MAX_VALUE }.forEach { work += Work(kind, from, it, prefix) }
+                        }
                     }
                 }
                 val total = work.size
@@ -84,7 +90,7 @@ class FolderRenamer(private val context: Context) {
                 for ((i, w) in work.withIndex()) {
                     if (cancelled) break
                     try {
-                        val target = targets.getOrPut(w.kind) { locate(homeProject, listOf(newPrefix, w.kind), create = true)!! }
+                        val target = targets.getOrPut(w.kind) { locate(homeProject, homeProject.userPath(newPrefix, w.kind), create = true)!! }
                         val n = numberOf(w.file.name, w.prefix)
                         val ext = w.file.name.substringAfterLast('.', "")
                         var name = if (n != null) "$newPrefix$n.$ext" else w.file.name
@@ -101,12 +107,16 @@ class FolderRenamer(private val context: Context) {
                         failed++
                     }
                 }
-                // Remove the folders left empty.
+                // Remove the old images, videos and username folders left empty.
                 for (s in job.sources) {
                     val p = projects[s.projectId] ?: continue
                     val prefix = Project.safeFolder(s.name)
-                    if (p.id == homeProject.id && prefix.equals(newPrefix, ignoreCase = true)) continue
-                    runCatching { removeIfEmpty(p, prefix) }
+                    if (prefix.isBlank()) continue
+                    val keep = p.userPath(newPrefix, "").dropLast(1)
+                    for (folder in listOf(p.userPath(prefix, "").dropLast(1), p.legacyUserPath(prefix, "").dropLast(1))) {
+                        if (p.downloadFolderUri == homeProject.downloadFolderUri && folder.map { it.lowercase() } == keep.map { it.lowercase() }) continue
+                        runCatching { removeIfEmpty(p, folder) }
+                    }
                 }
             } catch (e: Exception) {
                 failed++
@@ -153,7 +163,7 @@ class FolderRenamer(private val context: Context) {
             }
             return SafLoc(dir).apply { dir.listFiles().mapNotNullTo(names) { it.name } }
         }
-        val relative = "BrowserScrape/${project.defaultFolderName}/$sub"
+        val relative = "BrowserScrape/$sub"
         if (Build.VERSION.SDK_INT >= 29) return MediaLoc("${Environment.DIRECTORY_DOWNLOADS}/$relative/").apply { files().mapTo(names) { it.name } }
         @Suppress("DEPRECATION")
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), relative)
@@ -165,18 +175,25 @@ class FolderRenamer(private val context: Context) {
     private fun subfolder(dir: DocumentFile, name: String): DocumentFile? =
         dir.listFiles().firstOrNull { it.isDirectory && it.name.equals(name, ignoreCase = true) }
 
-    private fun removeIfEmpty(project: Project, prefix: String) {
+    /** Deletes <root>/<userFolder…>/images and /videos if they're empty, then the username folder itself if empty. */
+    private fun removeIfEmpty(project: Project, userFolder: List<String>) {
         if (project.downloadFolderUri != null) {
             val tree = DocumentFile.fromTreeUri(context, Uri.parse(project.downloadFolderUri)) ?: return
-            val user = subfolder(tree, prefix) ?: return
+            var user: DocumentFile = tree
+            for (part in userFolder) user = subfolder(user, part) ?: return
             KINDS.forEach { k -> subfolder(user, k)?.takeIf { it.listFiles().isEmpty() }?.delete() }
             if (user.listFiles().isEmpty()) user.delete()
             return
         }
-        if (Build.VERSION.SDK_INT >= 29) return // Downloads folders disappear once empty
         @Suppress("DEPRECATION")
-        val user = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "BrowserScrape/${project.defaultFolderName}/$prefix")
-        KINDS.forEach { File(user, it).delete() } // only deletes empty folders
+        val user = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "BrowserScrape/" + userFolder.joinToString("/"))
+        // File.delete() only removes a folder when it's empty. On Android 10+ the folder may still hold
+        // entries MediaStore is cleaning up, so empty kinds are also checked through MediaStore first.
+        for (k in KINDS) {
+            val dir = File(user, k)
+            if (Build.VERSION.SDK_INT >= 29 && MediaLoc("${Environment.DIRECTORY_DOWNLOADS}/BrowserScrape/${userFolder.joinToString("/")}/$k/").files().isNotEmpty()) continue
+            dir.delete()
+        }
         user.delete()
     }
 
