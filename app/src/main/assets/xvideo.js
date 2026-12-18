@@ -48,7 +48,8 @@
       var o = stack.pop(), ad = ads.pop(); seen++;
       if (!o || typeof o !== 'object') continue;
       if (Array.isArray(o)) {
-        for (var i = 0; i < o.length; i++) if (o[i] && typeof o[i] === 'object') { stack.push(o[i]); ads.push(ad); }
+        // Pushed last-to-first so items come out in page order.
+        for (var i = o.length - 1; i >= 0; i--) if (o[i] && typeof o[i] === 'object') { stack.push(o[i]); ads.push(ad); }
         continue;
       }
       if (o.promotedMetadata || o.promoted_metadata) ad = true;

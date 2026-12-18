@@ -23,8 +23,8 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
     private var callback: ((Result<JSONObject>) -> Unit)? = null
     private var selector: String? = null
 
-    /** Run as each x.com page starts loading, when the WebView can't add document-start scripts. */
-    var pageStartScript: String? = null
+    /** (hosts, script) run as a page on those hosts starts loading, when the WebView can't add document-start scripts. */
+    val pageStartScripts = mutableListOf<Pair<List<String>, String>>()
 
     private val extractRunnable = Runnable { extract() }
     private val timeoutRunnable = Runnable {
@@ -43,9 +43,9 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                pageStartScript?.let { js ->
-                    val host = android.net.Uri.parse(url).host.orEmpty()
-                    if (X_HOSTS.any { host == it || host.endsWith(".$it") }) view.evaluateJavascript(js, null)
+                val host = android.net.Uri.parse(url).host.orEmpty()
+                pageStartScripts.forEach { (hosts, js) ->
+                    if (hosts.any { host == it || host.endsWith(".$it") }) view.evaluateJavascript(js, null)
                 }
                 if (callback != null) onProgress("Loading $url")
             }
@@ -131,6 +131,5 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
     companion object {
         private const val SETTLE_MS = 1500L
         private const val TIMEOUT_MS = 30_000L
-        private val X_HOSTS = listOf("x.com", "twitter.com")
     }
 }

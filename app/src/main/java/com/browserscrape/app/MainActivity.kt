@@ -50,7 +50,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scraper: WebScraper
     private lateinit var imageAdapter: ImageAdapter
     private lateinit var videoTab: VideoTab
-    private lateinit var xVideoTab: VideoTab
     private val videoAdapter: VideoAdapter get() = videoTab.adapter
     private lateinit var downloader: ImageDownloader
     private lateinit var project: Project
@@ -125,7 +124,7 @@ class MainActivity : AppCompatActivity() {
 
         if (AppSettings.spoofChrome(this)) BrowserSpoof.apply(webView)
         scraper = WebScraper(webView) { msg -> status.text = msg }
-        installXVideoFinder()
+        installSocialVideoFinders()
         h6 = H6Collector(this)
         ProjectStore.applySeeds(this)
         project = ProjectStore.active(this)
@@ -221,8 +220,8 @@ class MainActivity : AppCompatActivity() {
             if (autoRunning) setAutoswipe(false)
             setFolderName(null)
             videoAdapter.clear()
-            xVideoTab.adapter.clear()
             xVideos.clear()
+            igVideos.clear()
             openProjectSite()
         }
     }
@@ -471,42 +470,74 @@ class MainActivity : AppCompatActivity() {
     private fun setUpVideos() {
         videoTab = VideoTab(findViewById(R.id.video_panel), "video",
             "Press Load to collect the .mp4 videos on this page. Videos are added below the ones already listed.")
-        xVideoTab = VideoTab(findViewById(R.id.x_video_panel), "X video",
-            "Open x.com, scroll until the videos you want are on screen, then press Load. Only videos showing on the page are added (ads are skipped), each with its real .mp4 file. Pick the quality with the Quality button.")
-        xVideoTab.panel.findViewById<Button>(R.id.btn_quality).apply {
-            visibility = View.VISIBLE
-            setOnClickListener { anchor ->
-                val popup = PopupMenu(this@MainActivity, anchor)
-                XVideo.Quality.entries.forEachIndexed { i, q -> popup.menu.add(0, i, i, q.label) }
-                popup.setOnMenuItemClickListener { item ->
-                    xQuality = XVideo.Quality.entries[item.itemId]
-                    text = "Quality: ${xQuality.label}"
-                    xVideoTab.adapter.remap { v -> xVideos[v.key]?.toVideo(xQuality) ?: v }
-                    true
-                }
-                popup.show()
-            }
-        }
+        xVideos = SocialVideos(
+            VideoTab(findViewById(R.id.x_video_panel), "X video",
+                "Open x.com, scroll until the videos you want are on screen, then press Load. Only videos showing on the page are added (ads are skipped), each with its real .mp4 file. Pick the quality with the Quality button."),
+            "X", "xvideos", "No X videos on screen. Scroll until a video is showing, then Load.")
+        igVideos = SocialVideos(
+            VideoTab(findViewById(R.id.ig_video_panel), "Instagram video",
+                "Open instagram.com (log in if needed), scroll until the posts or reels you want are on screen, then press Load. Only videos showing on the page are added (ads are skipped), each with its real .mp4 file. Pick the quality with the Quality button."),
+            "Instagram", "igvideos", "No Instagram videos on screen. Scroll until a video is showing (or open the post), then Load.")
     }
 
     /**
-     * Puts xvideo.js on x.com and twitter.com pages before their own scripts run, so it sees the
-     * post data that lists each video's .mp4 files. Older WebViews get it when a page starts loading.
+     * Puts the X and Instagram video finders on their sites before the sites' own scripts run, so
+     * they see the post data that lists each video's .mp4 files. Older WebViews get them when a page
+     * starts loading.
      */
-    private fun installXVideoFinder() {
-        val script = assets.open("xvideo.js").bufferedReader().use { it.readText() }
-        val origins = setOf("https://x.com", "https://*.x.com", "https://twitter.com", "https://*.twitter.com")
-        if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            runCatching { androidx.webkit.WebViewCompat.addDocumentStartJavaScript(webView, script, origins) }
-                .onFailure { scraper.pageStartScript = script }
-        } else {
-            scraper.pageStartScript = script
+    private fun installSocialVideoFinders() {
+        val finders = listOf(
+            "xvideo.js" to listOf("x.com", "twitter.com"),
+            "igvideo.js" to listOf("instagram.com"),
+        )
+        val canAddEarly = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)
+        finders.forEach { (file, hosts) ->
+            val script = assets.open(file).bufferedReader().use { it.readText() }
+            val origins = hosts.flatMap { listOf("https://$it", "https://*.$it") }.toSet()
+            val added = canAddEarly && runCatching { androidx.webkit.WebViewCompat.addDocumentStartJavaScript(webView, script, origins) }.isSuccess
+            if (!added) scraper.pageStartScripts += hosts to script
         }
     }
 
-    /** X videos seen so far, by id, so the list can switch quality. */
-    private val xVideos = LinkedHashMap<String, XVideo>()
-    private var xQuality = XVideo.Quality.BEST
+    private lateinit var xVideos: SocialVideos
+    private lateinit var igVideos: SocialVideos
+
+    /** An X or Instagram video tab: the videos seen so far (by id) and the chosen quality. */
+    private inner class SocialVideos(val tab: VideoTab, val site: String, val jsonKey: String, val emptyStatus: String) {
+        val seen = LinkedHashMap<String, XVideo>()
+        var quality = XVideo.Quality.BEST
+
+        init {
+            tab.panel.findViewById<Button>(R.id.btn_quality).apply {
+                visibility = View.VISIBLE
+                setOnClickListener { anchor ->
+                    val popup = PopupMenu(this@MainActivity, anchor)
+                    XVideo.Quality.entries.forEachIndexed { i, q -> popup.menu.add(0, i, i, q.label) }
+                    popup.setOnMenuItemClickListener { item ->
+                        quality = XVideo.Quality.entries[item.itemId]
+                        text = "Quality: ${quality.label}"
+                        tab.adapter.remap { v -> seen[v.key]?.toVideo(quality) ?: v }
+                        true
+                    }
+                    popup.show()
+                }
+            }
+        }
+
+        fun load(res: ScrapeResult) {
+            val found = XVideo.parse(res.json.optJSONArray(jsonKey))
+            found.forEach { seen[it.id] = it }
+            tab.adapter.referer = res.url
+            tab.adapter.currentFolder = currentFolderName
+            val added = tab.adapter.merge(found.map { it.toVideo(quality) })
+            status.text = if (found.isEmpty()) emptyStatus else "Found ${found.size} $site videos, $added new"
+        }
+
+        fun clear() {
+            tab.adapter.clear()
+            seen.clear()
+        }
+    }
 
     /** A video list tab (Video, X video): its own Load, Clear, Sort, select and download buttons. */
     private inner class VideoTab(val panel: View, val noun: String, emptyText: String) {
@@ -962,14 +993,13 @@ class MainActivity : AppCompatActivity() {
                 render()
                 return@onSuccess
             }
-            if (merging && currentTab() == ScrapeResult.Tab.X_VIDEO) {
-                val found = res.xVideoList()
-                found.forEach { xVideos[it.id] = it }
-                xVideoTab.adapter.referer = res.url
-                xVideoTab.adapter.currentFolder = currentFolderName
-                val added = xVideoTab.adapter.merge(found.map { it.toVideo(xQuality) })
-                status.text = if (found.isEmpty()) "No X videos on screen. Scroll until a video is showing, then Load."
-                    else "Found ${found.size} X videos, $added new"
+            val social = when (currentTab()) {
+                ScrapeResult.Tab.X_VIDEO -> xVideos
+                ScrapeResult.Tab.IG_VIDEO -> igVideos
+                else -> null
+            }
+            if (merging && social != null) {
+                social.load(res)
                 render()
                 return@onSuccess
             }
@@ -1106,7 +1136,8 @@ class MainActivity : AppCompatActivity() {
         currentFolderName = name
         imageAdapter.currentFolder = name
         videoAdapter.currentFolder = name
-        xVideoTab.adapter.currentFolder = name
+        xVideos.tab.adapter.currentFolder = name
+        igVideos.tab.adapter.currentFolder = name
         result?.json?.put("folderName", name ?: JSONObject.NULL)
         if (currentTab() == ScrapeResult.Tab.SUMMARY) render()
     }
@@ -1124,10 +1155,11 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         val tab = currentTab() ?: ScrapeResult.Tab.SUMMARY
         val showImages = tab == ScrapeResult.Tab.IMAGES && (result != null || imageAdapter.itemCount > 0)
-        val showVideos = tab == ScrapeResult.Tab.VIDEO || tab == ScrapeResult.Tab.X_VIDEO
+        val showVideos = tab == ScrapeResult.Tab.VIDEO || tab == ScrapeResult.Tab.X_VIDEO || tab == ScrapeResult.Tab.IG_VIDEO
         imagePanel.visibility = if (showImages) View.VISIBLE else View.GONE
         videoTab.panel.visibility = if (tab == ScrapeResult.Tab.VIDEO) View.VISIBLE else View.GONE
-        xVideoTab.panel.visibility = if (tab == ScrapeResult.Tab.X_VIDEO) View.VISIBLE else View.GONE
+        xVideos.tab.panel.visibility = if (tab == ScrapeResult.Tab.X_VIDEO) View.VISIBLE else View.GONE
+        igVideos.tab.panel.visibility = if (tab == ScrapeResult.Tab.IG_VIDEO) View.VISIBLE else View.GONE
         textScroll.visibility = if (showImages || showVideos) View.GONE else View.VISIBLE
         if (showVideos) return
         if (tab == ScrapeResult.Tab.H6_LIST) {
@@ -1165,7 +1197,8 @@ class MainActivity : AppCompatActivity() {
         scraper.cancel()
         imageAdapter.shutdown()
         videoAdapter.shutdown()
-        xVideoTab.adapter.shutdown()
+        xVideos.tab.adapter.shutdown()
+        igVideos.tab.adapter.shutdown()
         downloader.shutdown()
         super.onDestroy()
     }

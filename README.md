@@ -33,6 +33,10 @@ Collects `.mp4` videos. Open the **Video** tab and press its own **Load** button
 
 For x.com (Twitter) videos, which the Video tab can't see because X plays them as streams. The app quietly reads the post data X loads (it lists the real .mp4 files in several qualities). X also loads data for posts you never see (the next pages of the timeline, recommendations, ads), so **Load** only adds videos whose player is on the page at that moment, and never ads. Scroll so the videos you want are showing, then press the **X video** tab's **Load** (or the top Load / autoswiper); load again after scrolling to add more. It looks and works like the Video tab: thumbnail, resolution, size, length, @user, Sort, select, Download selected/all, Remove selected, Clear. **Quality** picks which file to download: Best, 1080p max, 720p max, 480p max or Smallest. Files are named `user_postid_N_720p.mp4`. GIFs on X are short .mp4 files and show up here too, marked GIF.
 
+## Instagram tab
+
+Works like the X video tab, for instagram.com (log in inside the app if needed). Instagram also plays videos as streams, so the app reads the post data Instagram loads (and the data built into the page), which lists real .mp4 files in a few qualities. Scroll so the posts or reels you want are on screen, or open one, then press the tab's **Load**. Only videos showing on the page are added, and ads are skipped. Videos inside carousels are numbered. Quality, Sort, select, Download selected/all, Remove selected and Clear work as in the other video tabs. Files are named `user_postcode_N_720p.mp4`.
+
 ## H6 title list
 
 **Collect H6** scrapes the page as it is now and adds every H6 heading to a running list, in the order they appear on the page. Press it again after scrolling or loading more (via **Show page**), and only titles not already in the list are added at the bottom. The list is kept between app launches. **Export H6** saves it as a CSV file (number, title, page URL, time) wherever you choose; **Clear** empties it.

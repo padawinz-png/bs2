@@ -165,6 +165,7 @@
     links: links,
     images: images,
     videos: videos,
+    igvideos: (function () { try { return (window.__bsIG && window.__bsIG.list()) || []; } catch (e) { return []; } })(),
     xvideos: (function () { try { return (window.__bsX && window.__bsX.list()) || []; } catch (e) { return []; } })(),
     tables: tables,
     jsonLd: jsonLd,
