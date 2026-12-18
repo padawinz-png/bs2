@@ -78,6 +78,14 @@
     seenImgs[src] = 1;
     images.push({ src: abs(src), alt: clean(img.alt), width: img.naturalWidth || 0, height: img.naturalHeight || 0 });
   });
+  // Instagram story or highlight open: add all of its photos at full size, not just the one showing.
+  try {
+    if (window.__bsIG && window.__bsIG.storyImages) window.__bsIG.storyImages().forEach(function (p) {
+      if (!p.src || seenImgs[p.src] || images.length >= MAX_ITEMS) return;
+      seenImgs[p.src] = 1;
+      images.push({ src: p.src, alt: p.user ? '@' + p.user : '', width: p.width || 0, height: p.height || 0 });
+    });
+  } catch (e) {}
 
   // .mp4 videos: <video> and <source> tags, links, data attributes, and files the page has fetched.
   // Streams (blob: URLs) can't be saved, so they are skipped.

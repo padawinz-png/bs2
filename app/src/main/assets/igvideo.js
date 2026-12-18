@@ -7,6 +7,22 @@
 (function () {
   if (window.__bsIG) return;
   var map = {}, order = [], MAX = 3000;
+  // Photo items of stories and highlights (for the Images tab), by item id.
+  var photos = {}, photoOrder = [];
+
+  function addPhoto(o, ctx) {
+    var cands = o.image_versions2 && o.image_versions2.candidates;
+    if (!Array.isArray(cands) || !cands.length) return;
+    var best = null;
+    cands.forEach(function (c) { if (c && c.url && (!best || (c.width || 0) * (c.height || 0) > (best.width || 0) * (best.height || 0))) best = c; });
+    if (!best) return;
+    var pk = String(o.pk || String(o.id || '').split('_')[0] || best.url);
+    if (!photos[pk]) { if (photoOrder.length >= MAX) return; photoOrder.push(pk); }
+    photos[pk] = {
+      src: best.url, width: best.width || o.original_width || 0, height: best.height || o.original_height || 0,
+      pk: pk, reel: ctx.reel, user: (o.user && o.user.username) || ctx.user || '', ad: !!ctx.ad
+    };
+  }
 
   function variantsOf(o) {
     var out = [], seen = {};
@@ -79,6 +95,7 @@
         reel: isReel ? String(o.id || (o.user && o.user.pk) || 'story') : ctx.reel
       };
       if (o.video_versions || (o.video_url && o.is_video !== false)) { try { add(o, c); } catch (e) {} }
+      else if (c.reel && o.image_versions2 && (o.pk || o.id)) { try { addPhoto(o, c); } catch (e) {} }
       for (var k in o) {
         var v = o[k];
         if (!v || typeof v !== 'object' || k === 'video_versions') continue;
@@ -196,19 +213,28 @@
     return null;
   }
 
+  function inStory(sp, v) {
+    if (!v.reel || v.ad) return false;
+    if (sp.highlight) return v.reel === sp.highlight;
+    if (sp.pk) return v.pk === sp.pk;
+    return v.user === sp.user && v.reel.indexOf('highlight:') !== 0;
+  }
+
   window.__bsIG = {
     scan: scan,
+    // Photos of the open story or highlight, full size, for the Images tab.
+    storyImages: function () {
+      scanEmbedded();
+      var sp = storyPage();
+      if (!sp) return [];
+      return photoOrder.map(function (k) { return photos[k]; }).filter(function (p) { return inStory(sp, p); });
+    },
     list: function () {
       scanEmbedded();
       var all = order.map(function (k) { return map[k]; }).filter(function (v) { return !v.ad; });
       var sp = storyPage();
       if (sp) {
-        return all.filter(function (v) {
-          if (!v.reel) return false;
-          if (sp.highlight) return v.reel === sp.highlight;
-          if (sp.pk) return v.pk === sp.pk;
-          return v.user === sp.user && v.reel.indexOf('highlight:') !== 0;
-        });
+        return all.filter(function (v) { return inStory(sp, v); });
       }
       var codes = onPage();
       return order.map(function (k) { return map[k]; }).filter(function (v) {
