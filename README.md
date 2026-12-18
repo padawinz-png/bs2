@@ -43,6 +43,8 @@ Build with `./gradlew assembleFullDebug` or `./gradlew assembleLiteDebug`.
 
 ## Projects
 
+The project editor has two tabs: **Settings** (everything below) and **Users**, a list of every username that has had images or videos downloaded in the project, with how many of each and when the last one was saved (most recent first).
+
 The button at the top left picks the active project or creates a new one. A project has a name and a base URL. When you open it, the app loads that site in a large page view and hides the URL bar, the action buttons and the status line, so there is more room for browsing. Tap **Load** on the Images tab to scrape the page as it is now. The built-in **Default** project has no base URL, so it shows the full controls for scraping one-off links.
 
 Each project keeps its own settings (edit them with **Edit “name”…** in the project menu):

@@ -10,7 +10,25 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:title="Edit project" />
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/project_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+    <!-- Users tab: everyone with downloaded images or videos in this project. -->
     <ScrollView
+        android:id="@+id/users_page"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+        <LinearLayout
+            android:id="@+id/users_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp" />
+    </ScrollView>
+    <ScrollView
+        android:id="@+id/settings_page"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
         <LinearLayout

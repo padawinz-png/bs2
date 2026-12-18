@@ -73,6 +73,7 @@ class ProjectActivity : AppCompatActivity() {
         minRes.setText(project.minResolutionText)
         showFilters()
         showVideoFilters()
+        setUpTabs()
         findViewById<android.widget.TextView>(R.id.download_counts).text = DownloadCounter.summary(this, project.id)
         findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.load_both).apply {
             isChecked = project.loadImagesAndVideos
@@ -117,6 +118,53 @@ class ProjectActivity : AppCompatActivity() {
         project = project.copy(filterWords = (project.filterWords + words).distinct())
         filterInput.setText("")
         showFilters()
+    }
+
+    /** Two tabs: Settings (the project's settings) and Users (usernames with downloads). */
+    private fun setUpTabs() {
+        val tabs = findViewById<com.google.android.material.tabs.TabLayout>(R.id.project_tabs)
+        tabs.addTab(tabs.newTab().setText("Settings"))
+        tabs.addTab(tabs.newTab().setText("Users"))
+        tabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                val users = tab.position == 1
+                findViewById<View>(R.id.settings_page).visibility = if (users) View.GONE else View.VISIBLE
+                findViewById<View>(R.id.users_page).visibility = if (users) View.VISIBLE else View.GONE
+                if (users) showUsers()
+            }
+            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+        })
+    }
+
+    private fun showUsers() {
+        val list = findViewById<android.widget.LinearLayout>(R.id.users_list)
+        list.removeAllViews()
+        val users = DownloadCounter.users(this, project.id, project.defaultFolderName)
+        val dp = resources.displayMetrics.density
+        fun line(text: String, appearance: Int, top: Int = 0) = android.widget.TextView(this).apply {
+            this.text = text
+            setTextAppearance(appearance)
+            setPadding(0, (top * dp).toInt(), 0, 0)
+        }
+        if (users.isEmpty()) {
+            list.addView(line("No downloads with a username yet. Usernames show up here once images or videos tagged with them are downloaded.",
+                com.google.android.material.R.style.TextAppearance_Material3_BodyMedium))
+            return
+        }
+        list.addView(line("${users.size} user${if (users.size == 1) "" else "s"} with downloads",
+            com.google.android.material.R.style.TextAppearance_Material3_LabelLarge))
+        val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        users.forEach { u ->
+            list.addView(line(u.name, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium, top = 12))
+            val detail = if (u.images < 0) "Downloaded before counts were kept"
+                else listOfNotNull(
+                    "${u.images} image${if (u.images == 1) "" else "s"}",
+                    "${u.videos} video${if (u.videos == 1) "" else "s"}",
+                    u.lastAt.takeIf { it > 0 }?.let { "last ${fmt.format(java.util.Date(it))}" },
+                ).joinToString(" · ")
+            list.addView(line(detail, com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
+        }
     }
 
     private fun addVideoFilter() {

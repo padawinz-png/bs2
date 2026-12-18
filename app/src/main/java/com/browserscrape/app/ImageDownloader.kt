@@ -94,7 +94,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
                     progress(i, 2, 0f, "Saving $n of $total as $name")
                     dest.save(name, mimeFor(ext, mime), tmp)
                     dest.names += name
-                    DownloadCounter.record(context, project.id, prefix, video, next)
+                    DownloadCounter.record(context, project.id, prefix, video, next, isUser = model != null)
                     lastWhere = dest.description
                     saved++
                 } catch (e: Exception) {
