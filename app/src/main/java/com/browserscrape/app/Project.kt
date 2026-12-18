@@ -157,7 +157,8 @@ object ProjectStore {
         all(c) // recreates "Default" if that was the last one
     }
 
-    fun block(c: Context, id: String, src: String) = get(c, id)?.let { save(c, it.copy(blockedImages = it.blockedImages + src)) }
+    fun block(c: Context, id: String, src: String) = block(c, id, listOf(src))
+    fun block(c: Context, id: String, srcs: Collection<String>) = get(c, id)?.let { save(c, it.copy(blockedImages = it.blockedImages + srcs)) }
     /**
      * One-time additions to named projects that were asked for in chat, applied once each on the user's phone.
      * Each entry: (marker key, project name, filter entry).

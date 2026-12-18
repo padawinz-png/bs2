@@ -448,6 +448,16 @@ class MainActivity : AppCompatActivity() {
         selectAllButton.setOnClickListener { imageAdapter.selectAll(!imageAdapter.allVisibleSelected) }
         downloadSelectedButton.setOnClickListener { downloadImages(imageAdapter.selected) }
         findViewById<Button>(R.id.btn_remove_selected).setOnClickListener { imageAdapter.removeSelected() }
+        findViewById<Button>(R.id.btn_block_selected).setOnClickListener {
+            val srcs = imageAdapter.selected.map { it.src }
+            if (srcs.isEmpty()) return@setOnClickListener
+            // Saved in the project: these images never show in the Images tab again until unblocked
+            // under Projects › Blocked images › Manage.
+            ProjectStore.block(this, project.id, srcs)
+            imageAdapter.selectAll(false)
+            reloadProject()
+            Toast.makeText(this, "Blocked ${srcs.size} image${if (srcs.size == 1) "" else "s"} in ${project.name}", Toast.LENGTH_SHORT).show()
+        }
         findViewById<Button>(R.id.btn_download_all).setOnClickListener {
             val all = imageAdapter.visible
             if (all.isEmpty()) return@setOnClickListener
@@ -604,6 +614,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_remove_selected).apply {
             isEnabled = n > 0
             text = if (n > 0) "Remove selected ($n)" else "Remove selected"
+        }
+        findViewById<Button>(R.id.btn_block_selected).apply {
+            isEnabled = n > 0
+            text = if (n > 0) "Block selected ($n)" else "Block selected"
         }
     }
 
