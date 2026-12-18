@@ -150,6 +150,6 @@ class MetadataStripperTest {
     @Test
     fun numbering() {
         assertEquals(0, ImageDownloader.highestNumber(listOf("a.jpg"), "Cats"))
-        assertEquals(12, ImageDownloader.highestNumber(listOf("Cats_3.jpg", "cats_12.PNG", "Cats_x.jpg", "Dogs_40.jpg", "Cats_7.mp4"), "Cats"))
+        assertEquals(12, ImageDownloader.highestNumber(listOf("Cats3.jpg", "cats12.PNG", "Catsx.jpg", "Dogs40.jpg", "Cats7.mp4", "Cats_99.jpg"), "Cats"))
     }
 }

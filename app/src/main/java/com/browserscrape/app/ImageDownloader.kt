@@ -21,11 +21,13 @@ import java.util.concurrent.Executors
 /**
  * Saves images and videos for a project, one file at a time:
  * 1. download to a temporary file, 2. strip metadata ([MetadataStripper]), 3. save it as
- * "<folder name>_<n>.<type>" in the project's "images" or "video" folder, numbering on from the
- * highest number already there. The folder name is the one assigned when the item was loaded,
- * or the project's name if there was none.
+ * "<model name><n>.<type>" in <project folder>/<model name>/images (or /videos).
  *
- * Without a chosen folder, files go to Downloads/BrowserScrape/<project>/images|video.
+ * The model name is the one assigned when the item was loaded. Without one, files go straight into
+ * <project folder>/images|videos, named after the project. The number is one more than the highest
+ * of: the files already in that folder, and the app's own count ([DownloadCounter]).
+ *
+ * The project folder is the one chosen in the project, or Downloads/BrowserScrape/<project>.
  */
 class ImageDownloader(private val context: Context, private val userAgent: String) {
 
@@ -50,18 +52,16 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         busy = true
         cancelled = false
         worker.execute {
-            val sub = if (video) "video" else "images"
+            val kind = if (video) "videos" else "images"
             var saved = 0; var failed = 0
             val total = items.size
             fun progress(i: Int, step: Int, within: Float, text: String) {
                 val f = ((i * 3 + step) + within.coerceIn(0f, 1f)) / (total * 3f)
                 main.post { listener.onProgress(f, text) }
             }
-            val dest = runCatching { destination(project, sub) }.getOrElse { e ->
-                main.post { busy = false; listener.onDone(0, total, e.message ?: "folder not available", false) }
-                return@execute
-            }
+            val folders = HashMap<String, Dest>()
             val counters = HashMap<String, Int>()
+            var lastWhere = project.folderDescription
             val tmpDir = File(context.cacheDir, "downloads").apply { mkdirs() }
             for ((i, item) in items.withIndex()) {
                 if (cancelled) break
@@ -81,13 +81,21 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
                     MetadataStripper.strip(tmp)
                     // 3. Name and save
                     val ext = extensionFor(mime, item.src, tmp, video)
-                    val prefix = Project.safeFolder(item.folderName?.takeIf { it.isNotBlank() } ?: project.name).ifBlank { "file" }
-                    val next = counters.getOrPut(prefix) { highestNumber(dest.names, prefix) } + 1
-                    counters[prefix] = next
-                    val name = "${prefix}_$next.$ext"
+                    val model = item.folderName?.let(Project::safeFolder)?.takeIf { it.isNotBlank() }
+                    val path = listOfNotNull(model, kind)
+                    val dest = folders.getOrPut(path.joinToString("/")) { destination(project, path) }
+                    val prefix = model ?: project.defaultFolderName
+                    val key = path.joinToString("/") + "|" + prefix
+                    val next = counters.getOrPut(key) {
+                        maxOf(highestNumber(dest.names, prefix), DownloadCounter.lastNumber(context, project.id, prefix, video))
+                    } + 1
+                    counters[key] = next
+                    val name = "$prefix$next.$ext"
                     progress(i, 2, 0f, "Saving $n of $total as $name")
                     dest.save(name, mimeFor(ext, mime), tmp)
                     dest.names += name
+                    DownloadCounter.record(context, project.id, prefix, video, next)
+                    lastWhere = dest.description
                     saved++
                 } catch (e: Exception) {
                     failed++
@@ -99,7 +107,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
             val wasCancelled = cancelled
             main.post {
                 busy = false
-                listener.onDone(saved, failed, dest.description, wasCancelled)
+                listener.onDone(saved, failed, if (folders.size <= 1) lastWhere else project.folderDescription, wasCancelled)
             }
         }
     }
@@ -178,11 +186,16 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         abstract fun save(name: String, mime: String, file: File)
     }
 
-    private fun destination(project: Project, sub: String): Dest {
+    /** The folder <project folder>/<path…>, created if needed. */
+    private fun destination(project: Project, path: List<String>): Dest {
+        val sub = path.joinToString("/")
         val tree = project.downloadFolderUri?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }
         if (project.downloadFolderUri != null) {
             if (tree == null || !tree.canWrite()) error("Can't write to ${project.folderDescription}. Choose the folder again in the project settings.")
-            val dir = tree.findFile(sub)?.takeIf { it.isDirectory } ?: tree.createDirectory(sub) ?: error("Can't create the $sub folder")
+            var dir: DocumentFile = tree
+            for (part in path) {
+                dir = dir.findFile(part)?.takeIf { it.isDirectory } ?: dir.createDirectory(part) ?: error("Can't create the $part folder")
+            }
             return object : Dest("${project.folderDescription}/$sub") {
                 override fun save(name: String, mime: String, file: File) {
                     // octet-stream keeps the exact name (no extension added by the folder's app).
@@ -236,9 +249,9 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
     fun shutdown() { cancelled = true; worker.shutdownNow() }
 
     companion object {
-        /** Highest n among names like "<prefix>_<n>.<ext>" (case ignored); 0 if none. */
+        /** Highest n among names like "<prefix><n>.<ext>" (case ignored); 0 if none. */
         fun highestNumber(names: Collection<String>, prefix: String): Int {
-            val re = Regex("^" + Regex.escape(prefix) + "_(\\d+)\\.[A-Za-z0-9]+$", RegexOption.IGNORE_CASE)
+            val re = Regex("^" + Regex.escape(prefix) + "(\\d+)\\.[A-Za-z0-9]+$", RegexOption.IGNORE_CASE)
             return names.maxOfOrNull { re.find(it)?.groupValues?.get(1)?.toIntOrNull() ?: 0 } ?: 0
         }
     }

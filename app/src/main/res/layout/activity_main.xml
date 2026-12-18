@@ -292,7 +292,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:enabled="false"
-                    android:text="Folder name" />
+                    android:text="Model name" />
                 <Button
                     android:id="@+id/pick_check"
                     style="@style/Widget.Material3.Button.TextButton"

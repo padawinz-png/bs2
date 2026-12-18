@@ -231,14 +231,14 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="Folder name from page"
+                android:text="Model name from page"
                 android:textAppearance="?attr/textAppearanceTitleSmall" />
             <TextView
                 android:id="@+id/folder_classes_hint"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Tap the class to use. On every load, the text of the first element with that class becomes the folder name for new images, and downloads go into a subfolder with that name. Add classes with the pick tool's Folder name button."
+                android:text="Tap the class to use. On every load, the text of the first element with that class becomes the model name for new images and videos. Downloads go into &lt;project&gt;/&lt;model name&gt;/images and /videos, named after the model (Alice1, Alice2…). Add classes with the pick tool's Model name button."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/folder_class_chips"
@@ -258,6 +258,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp" />
+            <TextView
+                android:id="@+id/download_counts"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

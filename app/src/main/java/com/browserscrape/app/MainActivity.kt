@@ -734,7 +734,7 @@ class MainActivity : AppCompatActivity() {
                 ProjectStore.addFolderClass(this, project.id, classes)
                 reloadProject()
             }
-            findViewById<TextView>(R.id.pick_info).text = "Folder name: $name" +
+            findViewById<TextView>(R.id.pick_info).text = "Model name: $name" +
                 if (classes.isNotEmpty()) "\nSaved class “$classes” to ${project.name}." else ""
         }
         findViewById<Button>(R.id.pick_check).setOnClickListener { picked?.let(::showElementDetails) }

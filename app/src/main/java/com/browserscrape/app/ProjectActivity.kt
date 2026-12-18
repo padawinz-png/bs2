@@ -73,6 +73,7 @@ class ProjectActivity : AppCompatActivity() {
         minRes.setText(project.minResolutionText)
         showFilters()
         showVideoFilters()
+        findViewById<android.widget.TextView>(R.id.download_counts).text = DownloadCounter.summary(this, project.id)
         findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.load_both).apply {
             isChecked = project.loadImagesAndVideos
             setOnCheckedChangeListener { _, on -> project = project.copy(loadImagesAndVideos = on) }
