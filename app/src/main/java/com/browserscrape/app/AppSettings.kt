@@ -20,6 +20,9 @@ object AppSettings {
     /** Wait between the autoswiper's swipe and its Load, in milliseconds. */
     fun autoswipeDelayMs(context: Context): Long =
         prefs(context).getString("autoswipe_delay", "1500")?.toLongOrNull() ?: 1500L
+    /** Swipes in a row with no change before the autoswiper stops by itself; 0 = never. */
+    fun autoswipeStopAfter(context: Context): Int =
+        prefs(context).getString("autoswipe_stop_after", "5")?.toIntOrNull() ?: 5
     fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
     fun h6Enabled(context: Context) = prefs(context).getBoolean(H6_ENABLED, true)
 

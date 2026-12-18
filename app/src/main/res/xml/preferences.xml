@@ -31,6 +31,14 @@
             app:iconSpaceReserved="false"
             app:title="Autoswiper delay"
             app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:key="autoswipe_stop_after"
+            app:defaultValue="5"
+            app:entries="@array/autoswipe_stop_labels"
+            app:entryValues="@array/autoswipe_stop_values"
+            app:iconSpaceReserved="false"
+            app:title="Stop autoswiper when nothing changes"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory app:key="tabs_category" app:title="Tabs to show" app:iconSpaceReserved="false" />

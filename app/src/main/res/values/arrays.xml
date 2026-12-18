@@ -21,4 +21,26 @@
         <item>8000</item>
         <item>10000</item>
     </string-array>
+
+    <!-- Stop the autoswiper after this many swipes in a row where the page didn't change. -->
+    <string-array name="autoswipe_stop_labels">
+        <item>Never</item>
+        <item>After 1 swipe</item>
+        <item>After 2 swipes</item>
+        <item>After 3 swipes</item>
+        <item>After 5 swipes</item>
+        <item>After 10 swipes</item>
+        <item>After 20 swipes</item>
+        <item>After 50 swipes</item>
+    </string-array>
+    <string-array name="autoswipe_stop_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>5</item>
+        <item>10</item>
+        <item>20</item>
+        <item>50</item>
+    </string-array>
 </resources>

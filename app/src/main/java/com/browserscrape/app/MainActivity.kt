@@ -77,6 +77,9 @@ class MainActivity : AppCompatActivity() {
     private var autoRunning = false
     private var autoNext = true
     private var autoLoadPending = false
+    /** What the last autoswiper Load saw, and how many Loads in a row saw the same thing. */
+    private var autoLastFingerprint: Int? = null
+    private var autoUnchanged = 0
     private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -877,10 +880,12 @@ class MainActivity : AppCompatActivity() {
         val addSimilar = addSimilarImagesOnNextResult
         addSimilarImagesOnNextResult = false
         mergeImagesOnNextResult = false
+        val autoLoad = autoLoadPending
         if (autoLoadPending) {
             autoLoadPending = false
             if (autoRunning) autoHandler.postDelayed(::autoStep, 300)
         }
+        if (autoLoad && autoRunning) autoCheckChanged(r.getOrNull())
         r.onSuccess { json ->
             json.put("realBrowser", BrowserSpoof.realBrowser(webView))
             if (AppSettings.spoofChrome(this)) json.put("spoofBrowser", BrowserSpoof.NAME)
@@ -956,6 +961,8 @@ class MainActivity : AppCompatActivity() {
         }
         autoRunning = on
         autoHandler.removeCallbacksAndMessages(null)
+        autoLastFingerprint = null
+        autoUnchanged = 0
         if (!on) autoLoadPending = false
         findViewById<Button>(R.id.btn_autoswipe).text = if (on) "Stop" else "Start"
         if (on) {
@@ -963,6 +970,29 @@ class MainActivity : AppCompatActivity() {
             if (panel == Panel.FULL) setPanel(Panel.NORMAL)
             if (!projectMode && !pageVisible) setPageVisible(true)
             webView.post(::autoStep)
+        }
+    }
+
+    /**
+     * Counts autoswiper Loads in a row where the page looked the same (same address, folder name,
+     * images and videos) and stops after the number set in Settings. A failed Load counts as unchanged.
+     */
+    private fun autoCheckChanged(json: JSONObject?) {
+        val fp = json?.let { j ->
+            fun srcs(key: String) = j.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optString("src") } }
+            listOf(j.optString("url"), j.optString("folderName"), srcs("images"), srcs("videos")).hashCode()
+        }
+        if (fp != null && fp != autoLastFingerprint) {
+            autoUnchanged = 0
+            autoLastFingerprint = fp
+            return
+        }
+        autoUnchanged++
+        val limit = AppSettings.autoswipeStopAfter(this)
+        if (limit in 1..autoUnchanged) {
+            setAutoswipe(false)
+            status.text = "Autoswiper stopped: nothing changed after $limit swipe${if (limit == 1) "" else "s"}"
+            Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
         }
     }
 

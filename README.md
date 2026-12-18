@@ -56,7 +56,7 @@ On the Images tab, tick images and tap **Download selected**, or tap **Download 
 
 ## Autoswiper
 
-Left of the top **Load** button: **‹ Start ›**. The arrows only set the direction (the highlighted arrow is the current one); they don't swipe. **Start** repeats: swipe (like a finger swipe, for sites with a swipeable gallery), wait, Load, swipe again, until you tap **Stop**. Each Load adds to the tab that is open: new images on the Images tab, new videos on the Video tab. Set the wait under Settings › Browser › Autoswiper delay.
+Left of the top **Load** button: **‹ Start ›**. The arrows only set the direction (the highlighted arrow is the current one); they don't swipe. **Start** repeats: swipe (like a finger swipe, for sites with a swipeable gallery), wait, Load, swipe again, until you tap **Stop**. Each Load adds to the tab that is open: new images on the Images tab, new videos on the Video tab. Set the wait under Settings › Browser › Autoswiper delay. It also stops by itself after a number of swipes in a row where nothing changed (same page address, folder name, images and videos); choose how many under Settings › Browser › Stop autoswiper when nothing changes (default 5, or Never).
 
 ## Pick tool
 
