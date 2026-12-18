@@ -143,6 +143,7 @@ class MainActivity : AppCompatActivity() {
             setPanel(if (panel == Panel.TALL) Panel.NORMAL else Panel.TALL)
         }
         findViewById<View>(R.id.btn_top_load).setOnClickListener { loadImages() }
+        findViewById<View>(R.id.btn_cancel_download).setOnClickListener { downloader.cancel() }
         setUpAutoswiper()
         findViewById<View>(R.id.btn_fullscreen).setOnClickListener {
             setPanel(if (panel == Panel.FULL) Panel.NORMAL else Panel.FULL)
@@ -607,20 +608,7 @@ class MainActivity : AppCompatActivity() {
                 storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 return
             }
-            downloader.download(
-                list.map { ImageAdapter.Image(it.src, "", 0, 0) }, project, referer(), { "video/mp4" }, adapter::folderOf,
-                onStatus = { status.text = it },
-                onDone = { ok, failed ->
-                    val where = project.folderDescription
-                    status.text = when {
-                        project.downloadFolderUri == null && failed == 0 -> "Downloading $ok video${if (ok == 1) "" else "s"} to $where"
-                        failed == 0 -> "Saved $ok video${if (ok == 1) "" else "s"} to $where"
-                        else -> "Saved $ok, $failed failed ($where)"
-                    }
-                    Toast.makeText(this@MainActivity, status.text, Toast.LENGTH_SHORT).show()
-                },
-                nameOf = adapter::nameOf,
-            )
+            startDownload(list.map { ImageDownloader.Item(it.src, adapter.folderOf(it.src)) }, referer(), video = true)
         }
     }
 
@@ -666,19 +654,50 @@ class MainActivity : AppCompatActivity() {
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
         }
-        downloader.download(
-            list, project, imageAdapter.referer, imageAdapter::mimeOf, imageAdapter::folderOf,
-            onStatus = { status.text = it },
-            onDone = { ok, failed ->
-                val where = project.folderDescription
+        startDownload(list.map { ImageDownloader.Item(it.src, imageAdapter.folderOf(it.src)) }, imageAdapter.referer, video = false)
+    }
+
+    /**
+     * Runs a download batch with a progress bar in the top row, in place of the autoswiper and
+     * Load buttons (which come back when it's done). Tap ✕ to cancel.
+     */
+    private fun startDownload(items: List<ImageDownloader.Item>, referer: String, video: Boolean) {
+        if (items.isEmpty()) return
+        if (downloader.busy) {
+            Toast.makeText(this, "A download is already running", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (autoRunning) setAutoswipe(false)
+        showDownloadBar(true)
+        val bar = findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.download_progress)
+        val text = findViewById<TextView>(R.id.download_text)
+        bar.setProgressCompat(0, false)
+        text.text = "Starting…"
+        val noun = if (video) "video" else "image"
+        downloader.download(items, project, referer, video, object : ImageDownloader.Listener {
+            override fun onProgress(fraction: Float, text: String) {
+                bar.setProgressCompat((fraction * 1000).toInt(), true)
+                findViewById<TextView>(R.id.download_text).text = text
+            }
+
+            override fun onDone(saved: Int, failed: Int, where: String, cancelled: Boolean) {
+                showDownloadBar(false)
+                val s = if (saved == 1) "" else "s"
                 status.text = when {
-                    project.downloadFolderUri == null && failed == 0 -> "Downloading $ok image${if (ok == 1) "" else "s"} to $where"
-                    failed == 0 -> "Saved $ok image${if (ok == 1) "" else "s"} to $where"
-                    else -> "Saved $ok, $failed failed ($where)"
+                    cancelled -> "Download stopped: saved $saved $noun$s to $where"
+                    failed == 0 -> "Saved $saved $noun$s to $where"
+                    else -> "Saved $saved, $failed failed ($where)"
                 }
-                Toast.makeText(this, status.text, Toast.LENGTH_SHORT).show()
-            },
-        )
+                Toast.makeText(this@MainActivity, status.text, Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+
+    private fun showDownloadBar(on: Boolean) {
+        findViewById<View>(R.id.download_bar).visibility = if (on) View.VISIBLE else View.GONE
+        listOf(R.id.btn_swipe_prev, R.id.btn_autoswipe, R.id.btn_swipe_next, R.id.btn_top_load).forEach {
+            findViewById<View>(it).visibility = if (on) View.GONE else View.VISIBLE
+        }
     }
 
     // ---- Pick tool ----

@@ -64,6 +64,12 @@ At the right of the tab bar, the down arrow shrinks the bottom panel to just the
 
 On the Images tab, tick images (or use the select-all icon) and tap the download icon.
 
+How downloads are saved:
+- **Folders:** images go into an `images` folder and videos into a `video` folder inside the project's download folder.
+- **Names:** each file is named `<folder name>_<n>.<type>`, using the folder name the item got when it was loaded (or the project's name if it had none). Numbering continues from the highest number already in that folder.
+- **Metadata removed:** before saving, the app strips metadata without touching the picture or video: EXIF (camera, GPS, dates), XMP, IPTC and comments from JPEG; text/time/EXIF chunks from PNG; EXIF/XMP from WebP; comments and app blocks from GIF (animation looping is kept); user data, metadata and XMP boxes plus creation dates from MP4/MOV (blanked in place so the video data doesn't move). Colour profiles are kept, and a photo that relied on EXIF rotation keeps just its rotation so it isn't shown sideways.
+- **Progress:** while it runs, the autoswiper and Load buttons at the top are replaced by a progress bar showing each step (downloading with %, removing metadata, saving as the new name). Tap ✕ to stop.
+
 ## Autoswiper
 
 Left of the top **Load** button: **‹ Start ›**. The arrows only set the direction (the highlighted arrow is the current one); they don't swipe. **Start** repeats: swipe (like a finger swipe, for sites with a swipeable gallery), wait, Load, swipe again, until you tap **Stop**. Each Load adds to the tab that is open: new images on the Images tab, new videos on the Video tab. Set the wait under Settings › Browser › Autoswiper delay. **Settings › Browser › Autoswiper direction** switches between left/right and up/down swipes (for feeds you scroll vertically); with up/down the arrows point up (previous) and down (next). It also stops by itself after a number of swipes in a row where nothing changed (same page address, folder name, images and videos); choose how many under Settings › Browser › Stop autoswiper when nothing changes (default 5, or Never).
@@ -78,7 +84,7 @@ The pointer button left of the gear turns on pick mode. Tap anything on the page
 - **Bigger**: select the surrounding element instead
 - **Add image**: add the picked image to the Images tab (it finds images under overlays too)
 - **Similar (N)**: find every element like this one on the page; their images are added to the Images tab, and the matches appear in the Selector tab
-- **Folder name**: use the picked text as the folder name. It shows in Summary as `Folder name: x`, new images are tagged with it (images keep the folder they got when first loaded), and downloads go into a subfolder with that name. The element's classes are saved to the project; under Edit project › Folder name from page, choose which class finds the folder name automatically on every load
+- **Folder name**: use the picked text as the folder name. It shows in Summary as `Folder name: x`, new images are tagged with it (images keep the folder they got when first loaded), and downloaded files are named after it (`<folder name>_1.jpg`, `_2`, …). The element's classes are saved to the project; under Edit project › Folder name from page, choose which class finds the folder name automatically on every load
 - **Check**: show the element's type (div, span…) and class names; ◀ Parent and Child ▶ step through the page structure, moving the highlight as you go
 - **Block area**: never load images from this part of the site into the Images tab. Saved in the project; unblock it under Edit project › Blocked areas › Manage
 - **Copy text**

@@ -1,116 +1,245 @@
 package com.browserscrape.app
 
-import android.app.DownloadManager
+import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
-import android.webkit.URLUtil
 import androidx.documentfile.provider.DocumentFile
+import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Saves images for a project. With no folder chosen, Android's download manager saves them to
- * Downloads/BrowserScrape/<project>. With a chosen folder, the app downloads and writes them there itself.
+ * Saves images and videos for a project, one file at a time:
+ * 1. download to a temporary file, 2. strip metadata ([MetadataStripper]), 3. save it as
+ * "<folder name>_<n>.<type>" in the project's "images" or "video" folder, numbering on from the
+ * highest number already there. The folder name is the one assigned when the item was loaded,
+ * or the project's name if there was none.
+ *
+ * Without a chosen folder, files go to Downloads/BrowserScrape/<project>/images|video.
  */
 class ImageDownloader(private val context: Context, private val userAgent: String) {
 
-    private val pool = Executors.newFixedThreadPool(3)
+    data class Item(val src: String, val folderName: String?)
+
+    interface Listener {
+        /** [fraction] 0..1 over the whole batch; [text] says which step is running. */
+        fun onProgress(fraction: Float, text: String)
+        fun onDone(saved: Int, failed: Int, where: String, cancelled: Boolean)
+    }
+
+    private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    @Volatile private var cancelled = false
+    @Volatile var busy = false
+        private set
 
-    /** [onStatus] gets progress lines; [onDone] gets (saved, failed). */
-    fun download(
-        images: List<ImageAdapter.Image>,
-        project: Project,
-        referer: String,
-        mimeOf: (String) -> String?,
-        folderOf: (String) -> String?,
-        onStatus: (String) -> Unit,
-        onDone: (Int, Int) -> Unit,
-        nameOf: (String) -> String? = { null },
-    ) {
-        if (images.isEmpty()) return
-        val folderUri = project.downloadFolderUri
-        if (folderUri == null) {
-            var failed = 0
-            images.forEach { img ->
-                runCatching { enqueue(img, project, referer, mimeOf(img.src), folderOf(img.src), nameOf(img.src)) }.onFailure { failed++ }
+    fun cancel() { cancelled = true }
+
+    fun download(items: List<Item>, project: Project, referer: String, video: Boolean, listener: Listener) {
+        if (items.isEmpty()) return
+        busy = true
+        cancelled = false
+        worker.execute {
+            val sub = if (video) "video" else "images"
+            var saved = 0; var failed = 0
+            val total = items.size
+            fun progress(i: Int, step: Int, within: Float, text: String) {
+                val f = ((i * 3 + step) + within.coerceIn(0f, 1f)) / (total * 3f)
+                main.post { listener.onProgress(f, text) }
             }
-            onDone(images.size - failed, failed)
-            return
-        }
-        val tree = DocumentFile.fromTreeUri(context, Uri.parse(folderUri))
-        if (tree == null || !tree.canWrite()) {
-            onStatus("Can't write to ${project.folderDescription}. Choose the folder again in the project settings.")
-            onDone(0, images.size)
-            return
-        }
-        // Create each subfolder once, up front, so parallel saves don't make duplicates.
-        val subdirs = HashMap<String, DocumentFile>()
-        images.mapNotNull { folderOf(it.src)?.let(Project::safeFolder)?.takeIf { f -> f.isNotEmpty() } }.distinct().forEach { name ->
-            (tree.findFile(name)?.takeIf { it.isDirectory } ?: tree.createDirectory(name))?.let { subdirs[name] = it }
-        }
-        val saved = AtomicInteger(); val failed = AtomicInteger(); val total = images.size
-        onStatus("Saving 0 of $total to ${project.folderDescription}…")
-        images.forEach { img ->
-            pool.execute {
-                val dir = folderOf(img.src)?.let(Project::safeFolder)?.let { subdirs[it] } ?: tree
-                val ok = runCatching { saveToTree(dir, img, referer, mimeOf(img.src), nameOf(img.src)) }.isSuccess
-                if (ok) saved.incrementAndGet() else failed.incrementAndGet()
-                val done = saved.get() + failed.get()
-                main.post {
-                    if (done < total) onStatus("Saving $done of $total to ${project.folderDescription}…")
-                    else onDone(saved.get(), failed.get())
+            val dest = runCatching { destination(project, sub) }.getOrElse { e ->
+                main.post { busy = false; listener.onDone(0, total, e.message ?: "folder not available", false) }
+                return@execute
+            }
+            val counters = HashMap<String, Int>()
+            val tmpDir = File(context.cacheDir, "downloads").apply { mkdirs() }
+            for ((i, item) in items.withIndex()) {
+                if (cancelled) break
+                val n = i + 1
+                val tmp = File(tmpDir, "dl_$i.tmp")
+                try {
+                    // 1. Download
+                    progress(i, 0, 0f, "Downloading $n of $total")
+                    val mime = fetch(item.src, referer, tmp) { got, size ->
+                        val pct = if (size > 0) (got * 100 / size).toInt() else -1
+                        progress(i, 0, if (size > 0) got.toFloat() / size else 0f,
+                            "Downloading $n of $total" + (if (pct >= 0) " · $pct%" else " · ${got / 1024} KB"))
+                    }
+                    if (cancelled) break
+                    // 2. Strip metadata
+                    progress(i, 1, 0f, "Removing metadata $n of $total")
+                    MetadataStripper.strip(tmp)
+                    // 3. Name and save
+                    val ext = extensionFor(mime, item.src, tmp, video)
+                    val prefix = Project.safeFolder(item.folderName?.takeIf { it.isNotBlank() } ?: project.name).ifBlank { "file" }
+                    val next = counters.getOrPut(prefix) { highestNumber(dest.names, prefix) } + 1
+                    counters[prefix] = next
+                    val name = "${prefix}_$next.$ext"
+                    progress(i, 2, 0f, "Saving $n of $total as $name")
+                    dest.save(name, mimeFor(ext, mime), tmp)
+                    dest.names += name
+                    saved++
+                } catch (e: Exception) {
+                    failed++
+                } finally {
+                    tmp.delete()
                 }
+                progress(i, 3, 0f, "Saved $saved of $total")
+            }
+            val wasCancelled = cancelled
+            main.post {
+                busy = false
+                listener.onDone(saved, failed, dest.description, wasCancelled)
             }
         }
     }
 
-    private fun enqueue(img: ImageAdapter.Image, project: Project, referer: String, mime: String?, folder: String?, chosenName: String?) {
-        val name = chosenName ?: fileName(img.src, mime)
-        val sub = folder?.let(Project::safeFolder)?.takeIf { it.isNotEmpty() }?.let { "$it/" }.orEmpty()
-        val req = DownloadManager.Request(Uri.parse(img.src))
-            .setTitle(name)
-            .setDescription("BrowserScrape · ${project.name}")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "BrowserScrape/${project.defaultFolderName}/$sub$name")
-            .addRequestHeader("User-Agent", userAgent)
-        if (referer.isNotEmpty()) req.addRequestHeader("Referer", referer)
-        CookieManager.getInstance().getCookie(img.src)?.let { req.addRequestHeader("Cookie", it) }
-        context.getSystemService(DownloadManager::class.java).enqueue(req)
-    }
-
-    private fun saveToTree(tree: DocumentFile, img: ImageAdapter.Image, referer: String, knownMime: String?, chosenName: String?) {
-        val conn = (URL(img.src).openConnection() as HttpURLConnection).apply {
+    /** Downloads [src] to [to]. Returns the server's content type, if any. */
+    private fun fetch(src: String, referer: String, to: File, onBytes: (Long, Long) -> Unit): String? {
+        val conn = (URL(src).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
+            instanceFollowRedirects = true
             setRequestProperty("User-Agent", userAgent)
             if (referer.isNotEmpty()) setRequestProperty("Referer", referer)
-            CookieManager.getInstance().getCookie(img.src)?.let { setRequestProperty("Cookie", it) }
+            CookieManager.getInstance().getCookie(src)?.let { setRequestProperty("Cookie", it) }
         }
         try {
             if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
-            val mime = conn.contentType?.substringBefore(';')?.trim() ?: knownMime ?: "image/*"
-            val name = chosenName ?: fileName(img.src, mime)
-            val file = tree.createFile(mime, name.substringBeforeLast('.')) ?: error("could not create file")
-            context.contentResolver.openOutputStream(file.uri)!!.use { out -> conn.inputStream.use { it.copyTo(out) } }
+            val size = conn.contentLengthLong
+            conn.inputStream.use { input -> copy(input, to, size, onBytes) }
+            return conn.contentType?.substringBefore(';')?.trim()?.lowercase()
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun fileName(src: String, mime: String?): String {
-        var name = URLUtil.guessFileName(src, null, mime)
-        val ext = mime?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
-        if (ext != null && name.endsWith(".bin")) name = name.removeSuffix(".bin") + ".$ext"
-        return name
+    private fun copy(input: InputStream, to: File, size: Long, onBytes: (Long, Long) -> Unit) {
+        val buf = ByteArray(64 * 1024)
+        var got = 0L
+        var lastReport = 0L
+        to.outputStream().use { out ->
+            while (true) {
+                if (cancelled) error("cancelled")
+                val r = input.read(buf)
+                if (r < 0) break
+                out.write(buf, 0, r)
+                got += r
+                if (got - lastReport > 256 * 1024) { lastReport = got; onBytes(got, size) }
+            }
+        }
+        onBytes(got, size)
     }
 
-    fun shutdown() = pool.shutdownNow()
+    // ---- Names ----
+
+    private fun extensionFor(mime: String?, src: String, file: File, video: Boolean): String {
+        val head = ByteArray(16)
+        val n = file.inputStream().use { it.read(head) }
+        when (MetadataStripper.detect(head.copyOf(maxOf(n, 0)))) {
+            MetadataStripper.Kind.JPEG -> return "jpg"
+            MetadataStripper.Kind.PNG -> return "png"
+            MetadataStripper.Kind.WEBP -> return "webp"
+            MetadataStripper.Kind.GIF -> return "gif"
+            MetadataStripper.Kind.MP4 -> if (!src.substringBefore('?').lowercase().endsWith(".mov")) return "mp4"
+            else -> {}
+        }
+        val fromMime = mime?.let {
+            when (it) {
+                "image/jpeg", "image/jpg" -> "jpg"
+                "image/svg+xml" -> "svg"
+                "video/quicktime" -> "mov"
+                else -> MimeTypeMap.getSingleton().getExtensionFromMimeType(it)
+            }
+        }
+        if (!fromMime.isNullOrBlank() && fromMime != "bin") return fromMime
+        val fromUrl = Project.fileNameOf(src).substringAfterLast('.', "").lowercase().takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
+        return fromUrl ?: if (video) "mp4" else "jpg"
+    }
+
+    private fun mimeFor(ext: String, serverMime: String?): String =
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: serverMime ?: "application/octet-stream"
+
+    // ---- Where files go ----
+
+    private abstract class Dest(val description: String) {
+        /** File names already in the folder (to number on from the highest). */
+        val names = HashSet<String>()
+        abstract fun save(name: String, mime: String, file: File)
+    }
+
+    private fun destination(project: Project, sub: String): Dest {
+        val tree = project.downloadFolderUri?.let { DocumentFile.fromTreeUri(context, Uri.parse(it)) }
+        if (project.downloadFolderUri != null) {
+            if (tree == null || !tree.canWrite()) error("Can't write to ${project.folderDescription}. Choose the folder again in the project settings.")
+            val dir = tree.findFile(sub)?.takeIf { it.isDirectory } ?: tree.createDirectory(sub) ?: error("Can't create the $sub folder")
+            return object : Dest("${project.folderDescription}/$sub") {
+                override fun save(name: String, mime: String, file: File) {
+                    // octet-stream keeps the exact name (no extension added by the folder's app).
+                    val doc = dir.createFile("application/octet-stream", name) ?: error("could not create file")
+                    context.contentResolver.openOutputStream(doc.uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+                }
+            }.apply { dir.listFiles().mapNotNullTo(names) { it.name } }
+        }
+        val relative = "BrowserScrape/${project.defaultFolderName}/$sub"
+        if (Build.VERSION.SDK_INT >= 29) {
+            val path = "${Environment.DIRECTORY_DOWNLOADS}/$relative/"
+            val resolver = context.contentResolver
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            return object : Dest("Downloads/$relative") {
+                override fun save(name: String, mime: String, file: File) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, path)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val uri = resolver.insert(collection, values) ?: error("could not create file")
+                    try {
+                        resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+                        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                    } catch (e: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw e
+                    }
+                }
+            }.apply {
+                runCatching {
+                    resolver.query(collection, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+                        "${MediaStore.MediaColumns.RELATIVE_PATH} = ?", arrayOf(path), null)?.use { c ->
+                        while (c.moveToNext()) c.getString(0)?.let { names += it }
+                    }
+                }
+            }
+        }
+        @Suppress("DEPRECATION")
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), relative).apply { mkdirs() }
+        return object : Dest("Downloads/$relative") {
+            override fun save(name: String, mime: String, file: File) {
+                val target = File(dir, name)
+                file.inputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+                MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mime), null)
+            }
+        }.apply { dir.list()?.let { names += it } }
+    }
+
+    fun shutdown() { cancelled = true; worker.shutdownNow() }
+
+    companion object {
+        /** Highest n among names like "<prefix>_<n>.<ext>" (case ignored); 0 if none. */
+        fun highestNumber(names: Collection<String>, prefix: String): Int {
+            val re = Regex("^" + Regex.escape(prefix) + "_(\\d+)\\.[A-Za-z0-9]+$", RegexOption.IGNORE_CASE)
+            return names.maxOfOrNull { re.find(it)?.groupValues?.get(1)?.toIntOrNull() ?: 0 } ?: 0
+        }
+    }
 }
