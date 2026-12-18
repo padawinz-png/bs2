@@ -216,6 +216,8 @@ class MainActivity : AppCompatActivity() {
         scraper.filterWords = project.filterWords
         videoAdapter.setNameFilters(project.videoNameFilters)
         scraper.folderClass = project.folderNameClass
+        scraper.instagram = project.isInstagram
+        applyTabs()
         if (project.id != previousId) {
             if (autoRunning) setAutoswipe(false)
             setFolderName(null)
@@ -403,7 +405,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyTabs() {
+        // The Instagram tab only exists in Instagram projects.
         val wanted = AppSettings.visibleTabs(this)
+            .filter { it != ScrapeResult.Tab.IG_VIDEO || project.isInstagram }
+            .ifEmpty { listOf(ScrapeResult.Tab.SUMMARY) }
         if (wanted == shownTabs) return
         val current = currentTab()
         shownTabs = wanted

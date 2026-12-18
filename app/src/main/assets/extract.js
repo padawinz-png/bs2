@@ -80,7 +80,7 @@
   });
   // Instagram story or highlight open: add all of its photos at full size, not just the one showing.
   try {
-    if (window.__bsIG && window.__bsIG.storyImages) window.__bsIG.storyImages().forEach(function (p) {
+    if (__INSTAGRAM__ && window.__bsIG && window.__bsIG.storyImages) window.__bsIG.storyImages().forEach(function (p) {
       if (!p.src || seenImgs[p.src] || images.length >= MAX_ITEMS) return;
       seenImgs[p.src] = 1;
       images.push({ src: p.src, alt: p.user ? '@' + p.user : '', width: p.width || 0, height: p.height || 0 });
@@ -173,7 +173,7 @@
     links: links,
     images: images,
     videos: videos,
-    igvideos: (function () { try { return (window.__bsIG && window.__bsIG.list()) || []; } catch (e) { return []; } })(),
+    igvideos: (function () { try { return (__INSTAGRAM__ && window.__bsIG && window.__bsIG.list()) || []; } catch (e) { return []; } })(),
     xvideos: (function () { try { return (window.__bsX && window.__bsX.list()) || []; } catch (e) { return []; } })(),
     tables: tables,
     jsonLd: jsonLd,

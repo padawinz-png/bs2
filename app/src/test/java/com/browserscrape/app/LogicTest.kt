@@ -64,4 +64,13 @@ class LogicTest {
         assertEquals("a", v.pick(XVideo.Quality.SMALLEST).url)
         assertEquals("nasa_111_1_720p.mp4", v.fileName(v.pick(XVideo.Quality.P720)))
     }
+
+    @Test
+    fun instagramProject() {
+        assertTrue(Project.isInstagramUrl("instagram.com"))
+        assertTrue(Project.isInstagramUrl("https://www.instagram.com/alice/"))
+        assertFalse(Project.isInstagramUrl("https://x.com"))
+        assertFalse(Project.isInstagramUrl("notinstagram.com"))
+        assertFalse(Project.isInstagramUrl(""))
+    }
 }

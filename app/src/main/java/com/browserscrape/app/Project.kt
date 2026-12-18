@@ -55,6 +55,10 @@ data class Project(
     /** Folder name used under Downloads/BrowserScrape when no custom folder is chosen. */
     val defaultFolderName: String get() = name.replace(Regex("[^A-Za-z0-9 ._-]"), "_").trim().ifEmpty { "Project" }
 
+    /** True when the project's site is Instagram: only then are the Instagram features on. */
+    val isInstagram: Boolean
+        get() = isInstagramUrl(baseUrl)
+
     val folderDescription: String
         get() = downloadFolderLabel ?: "Downloads/BrowserScrape/$defaultFolderName"
 
@@ -82,6 +86,12 @@ data class Project(
         /** Makes text safe to use as a folder name. */
         fun safeFolder(name: String): String =
             name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ").trim().take(80).trim('.', ' ')
+
+        fun isInstagramUrl(url: String): Boolean {
+            val u = url.trim().lowercase().let { if ("://" in it) it else "https://$it" }
+            val host = runCatching { java.net.URI(u).host }.getOrNull().orEmpty()
+            return host == "instagram.com" || host.endsWith(".instagram.com")
+        }
 
         /** File name of a video address, without the query, e.g. "clip_720p.mp4". */
         fun fileNameOf(url: String): String =
