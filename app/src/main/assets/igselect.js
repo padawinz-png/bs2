@@ -39,12 +39,38 @@
           var i = window.__bsIgSel.indexOf(c);
           if (i >= 0) window.__bsIgSel.splice(i, 1); else window.__bsIgSel.push(c);
           style(box, i < 0);
+          allButton();
         }, true);
         a.appendChild(box);
       }
       box.setAttribute('data-code', code);
       style(box, window.__bsIgSel.indexOf(code) >= 0);
     });
+    allButton();
+  }
+
+  // A "Select all" button on profile pages: ticks every post loaded on the grid; tapped again, clears.
+  function allButton() {
+    var btn = document.getElementById('bs-ig-selall');
+    if (!onProfile()) { if (btn) btn.remove(); return; }
+    if (!btn) {
+      btn = document.createElement('div');
+      btn.id = 'bs-ig-selall';
+      btn.style.cssText = 'position:fixed;left:10px;bottom:70px;z-index:2147483647;padding:8px 12px;border-radius:18px;' +
+        'background:#1877F2;color:#fff;font:bold 14px sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer;';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var codes = [];
+        document.querySelectorAll('.bs-ig-sel').forEach(function (b) { var c = b.getAttribute('data-code'); if (c && codes.indexOf(c) < 0) codes.push(c); });
+        var all = codes.length && codes.every(function (c) { return window.__bsIgSel.indexOf(c) >= 0; });
+        if (all) window.__bsIgSel = window.__bsIgSel.filter(function (c) { return codes.indexOf(c) < 0; });
+        else codes.forEach(function (c) { if (window.__bsIgSel.indexOf(c) < 0) window.__bsIgSel.push(c); });
+        addBoxes();
+      }, true);
+      document.body && document.body.appendChild(btn);
+    }
+    var n = window.__bsIgSel.length;
+    btn.textContent = n ? 'Select all (' + n + ' ticked)' : 'Select all';
   }
 
   var pending = false;
