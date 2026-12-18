@@ -23,6 +23,8 @@ object AppSettings {
     /** Swipes in a row with no change before the autoswiper stops by itself; 0 = never. */
     fun autoswipeStopAfter(context: Context): Int =
         prefs(context).getString("autoswipe_stop_after", "5")?.toIntOrNull() ?: 5
+    /** Default list order for Images and video lists: a Sort name, e.g. SIZE_DESC. */
+    fun defaultSort(context: Context): String = prefs(context).getString("default_sort", "SIZE_DESC") ?: "SIZE_DESC"
     fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
     fun h6Enabled(context: Context) = prefs(context).getBoolean(H6_ENABLED, true)
 

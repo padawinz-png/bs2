@@ -54,8 +54,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var downloader: ImageDownloader
     private lateinit var project: Project
     private lateinit var projectButton: Button
-    private lateinit var selectAllButton: Button
+    private lateinit var selectAllButton: com.google.android.material.button.MaterialButton
     private lateinit var downloadSelectedButton: Button
+    private lateinit var imageSortButton: Button
+    /** The default sort from Settings that was last applied, so a change there is picked up. */
+    private var appliedDefaultSort: String? = null
 
     private var result: ScrapeResult? = null
     private var pageVisible = false
@@ -399,6 +402,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Re-reads Settings: which tabs, the selector field and the H6 buttons are shown. */
     private fun applySettings() {
+        applyDefaultSort()
         if (panel == Panel.FULL) { applyTabs(); return }
         h6Row.visibility = if (AppSettings.h6Enabled(this)) View.VISIBLE else View.GONE
         selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
@@ -419,6 +423,7 @@ class MainActivity : AppCompatActivity() {
         selectAllButton = findViewById(R.id.btn_select_all)
         downloadSelectedButton = findViewById(R.id.btn_download_selected)
         val sortButton = findViewById<Button>(R.id.btn_sort_images)
+        imageSortButton = sortButton
         findViewById<Button>(R.id.btn_load_images).setOnClickListener { loadImages() }
         downloader = ImageDownloader(this, webView.settings.userAgentString)
         imageAdapter = ImageAdapter(
@@ -458,15 +463,6 @@ class MainActivity : AppCompatActivity() {
             imageAdapter.selectAll(false)
             reloadProject()
             Toast.makeText(this, "Blocked ${srcs.size} image${if (srcs.size == 1) "" else "s"} in ${project.name}", Toast.LENGTH_SHORT).show()
-        }
-        findViewById<Button>(R.id.btn_download_all).setOnClickListener {
-            val all = imageAdapter.visible
-            if (all.isEmpty()) return@setOnClickListener
-            MaterialAlertDialogBuilder(this)
-                .setMessage("Download all ${all.size} shown images to ${project.folderDescription}?")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Download") { _, _ -> downloadImages(all) }
-                .show()
         }
     }
 
@@ -558,6 +554,7 @@ class MainActivity : AppCompatActivity() {
             list.adapter = adapter
             button(R.id.btn_load_videos).setOnClickListener { loadImages() }
             button(R.id.btn_clear_videos).setOnClickListener { adapter.clear() }
+            applySort(AppSettings.defaultSort(this@MainActivity))
             button(R.id.btn_sort_videos).setOnClickListener { anchor ->
                 val popup = PopupMenu(this@MainActivity, anchor)
                 VideoAdapter.Sort.entries.forEachIndexed { i, s -> popup.menu.add(0, i, i, s.label) }
@@ -573,16 +570,14 @@ class MainActivity : AppCompatActivity() {
             button(R.id.btn_select_all_videos).setOnClickListener { adapter.selectAll(!adapter.allSelected) }
             button(R.id.btn_download_selected_videos).setOnClickListener { download(adapter.selected) }
             button(R.id.btn_remove_selected_videos).setOnClickListener { adapter.removeSelected() }
-            button(R.id.btn_download_all_videos).setOnClickListener {
-                val all = adapter.visible
-                if (all.isEmpty()) return@setOnClickListener
-                MaterialAlertDialogBuilder(this@MainActivity)
-                    .setMessage("Download all ${all.size} ${noun}s to ${project.folderDescription}?")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Download") { _, _ -> download(all) }
-                    .show()
-            }
             updateHeader()
+        }
+
+        /** Applies a sort by name (from Settings); names the Video list doesn't have mean page order. */
+        fun applySort(name: String) {
+            val s = VideoAdapter.Sort.entries.firstOrNull { it.name == name } ?: VideoAdapter.Sort.PAGE
+            adapter.setSort(s)
+            button(R.id.btn_sort_videos).text = "Sort: ${s.label}"
         }
 
         fun referer(): String = adapter.referer.ifBlank { imageAdapter.referer.ifBlank { scraper.currentUrl.orEmpty() } }
@@ -596,15 +591,10 @@ class MainActivity : AppCompatActivity() {
                 "$hidden filtered".takeIf { hidden > 0 },
             ).joinToString(" · ")
             panel.findViewById<View>(R.id.video_empty).visibility = if (total == 0 && hidden == 0) View.VISIBLE else View.GONE
-            button(R.id.btn_select_all_videos).text = if (adapter.allSelected) "Select none" else "Select all"
-            button(R.id.btn_download_selected_videos).apply {
-                isEnabled = n > 0
-                text = if (n > 0) "Download selected ($n)" else "Download selected"
-            }
-            button(R.id.btn_remove_selected_videos).apply {
-                isEnabled = n > 0
-                text = if (n > 0) "Remove selected ($n)" else "Remove selected"
-            }
+            setSelectAllIcon(button(R.id.btn_select_all_videos) as com.google.android.material.button.MaterialButton, adapter.allSelected)
+            button(R.id.btn_download_selected_videos).isEnabled = n > 0
+            button(R.id.btn_remove_selected_videos).isEnabled = n > 0
+            panel.findViewById<TextView>(R.id.video_selected_count).text = if (n > 0) "$n selected" else ""
         }
 
         fun download(list: List<VideoAdapter.Video>) {
@@ -639,19 +629,31 @@ class MainActivity : AppCompatActivity() {
         else { mergeImagesOnNextResult = true; rescrape() }
     }
 
+    private fun setSelectAllIcon(b: com.google.android.material.button.MaterialButton, allSelected: Boolean) {
+        b.setIconResource(if (allSelected) R.drawable.ic_deselect else R.drawable.ic_select_all)
+        val label = if (allSelected) "Select none" else "Select all"
+        b.contentDescription = label
+        if (Build.VERSION.SDK_INT >= 26) b.tooltipText = label
+    }
+
+    /** Applies the default list order from Settings to Images and every video list when it changes. */
+    private fun applyDefaultSort() {
+        val name = AppSettings.defaultSort(this)
+        if (name == appliedDefaultSort) return
+        appliedDefaultSort = name
+        val s = ImageAdapter.Sort.entries.firstOrNull { it.name == name } ?: ImageAdapter.Sort.PAGE
+        imageAdapter.setSort(s)
+        imageSortButton.text = "Sort: ${s.label}"
+        listOf(videoTab, xVideos.tab, igVideos.tab).forEach { it.applySort(name) }
+    }
+
     private fun updateImageHeader() {
         val n = imageAdapter.selected.size
         downloadSelectedButton.isEnabled = n > 0
-        downloadSelectedButton.text = if (n > 0) "Download selected ($n)" else "Download selected"
-        selectAllButton.text = if (imageAdapter.allVisibleSelected) "Select none" else "Select all"
-        findViewById<Button>(R.id.btn_remove_selected).apply {
-            isEnabled = n > 0
-            text = if (n > 0) "Remove selected ($n)" else "Remove selected"
-        }
-        findViewById<Button>(R.id.btn_block_selected).apply {
-            isEnabled = n > 0
-            text = if (n > 0) "Block selected ($n)" else "Block selected"
-        }
+        findViewById<View>(R.id.btn_remove_selected).isEnabled = n > 0
+        findViewById<View>(R.id.btn_block_selected).isEnabled = n > 0
+        setSelectAllIcon(selectAllButton, imageAdapter.allVisibleSelected)
+        findViewById<TextView>(R.id.image_selected_count).text = if (n > 0) "$n selected" else ""
     }
 
     private fun downloadImages(list: List<ImageAdapter.Image>) {

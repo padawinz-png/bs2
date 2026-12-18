@@ -39,6 +39,14 @@
             app:iconSpaceReserved="false"
             app:title="Stop autoswiper when nothing changes"
             app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:key="default_sort"
+            app:defaultValue="SIZE_DESC"
+            app:entries="@array/default_sort_labels"
+            app:entryValues="@array/default_sort_values"
+            app:iconSpaceReserved="false"
+            app:title="Default list order (Images and Video)"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory app:key="tabs_category" app:title="Tabs to show" app:iconSpaceReserved="false" />

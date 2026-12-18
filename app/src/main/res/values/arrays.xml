@@ -43,4 +43,20 @@
         <item>20</item>
         <item>50</item>
     </string-array>
+
+    <!-- Default order for the Images and Video lists. Values are ImageAdapter/VideoAdapter Sort names. -->
+    <string-array name="default_sort_labels">
+        <item>File size: largest first</item>
+        <item>File size: smallest first</item>
+        <item>Resolution: largest first</item>
+        <item>Resolution: smallest first</item>
+        <item>Page order</item>
+    </string-array>
+    <string-array name="default_sort_values">
+        <item>SIZE_DESC</item>
+        <item>SIZE_ASC</item>
+        <item>RES_DESC</item>
+        <item>RES_ASC</item>
+        <item>PAGE</item>
+    </string-array>
 </resources>
