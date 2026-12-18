@@ -59,6 +59,10 @@ data class Project(
     val isInstagram: Boolean
         get() = isInstagramUrl(baseUrl)
 
+    /** True when the project's site is X (x.com or twitter.com): its Video tab is the X video list. */
+    val isX: Boolean
+        get() = hostOf(baseUrl).let { h -> listOf("x.com", "twitter.com").any { h == it || h.endsWith(".$it") } }
+
     val folderDescription: String
         get() = downloadFolderLabel ?: "Downloads/BrowserScrape/$defaultFolderName"
 
@@ -87,9 +91,14 @@ data class Project(
         fun safeFolder(name: String): String =
             name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ").trim().take(80).trim('.', ' ')
 
-        fun isInstagramUrl(url: String): Boolean {
+        fun hostOf(url: String): String {
+            if (url.isBlank()) return ""
             val u = url.trim().lowercase().let { if ("://" in it) it else "https://$it" }
-            val host = runCatching { java.net.URI(u).host }.getOrNull().orEmpty()
+            return runCatching { java.net.URI(u).host }.getOrNull().orEmpty()
+        }
+
+        fun isInstagramUrl(url: String): Boolean {
+            val host = hostOf(url)
             return host == "instagram.com" || host.endsWith(".instagram.com")
         }
 

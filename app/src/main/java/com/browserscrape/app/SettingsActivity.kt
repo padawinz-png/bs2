@@ -33,7 +33,7 @@ class SettingsActivity : AppCompatActivity() {
             setPreferencesFromResource(R.xml.preferences, rootKey)
 
             val tabsCategory = findPreference<PreferenceCategory>("tabs_category")!!
-            ScrapeResult.Tab.entries.forEach { tab ->
+            ScrapeResult.Tab.entries.filter { it != ScrapeResult.Tab.X_VIDEO && it != ScrapeResult.Tab.IG_VIDEO }.forEach { tab ->
                 val box = CheckBoxPreference(requireContext()).apply {
                     key = AppSettings.tabKey(tab)
                     title = tab.label

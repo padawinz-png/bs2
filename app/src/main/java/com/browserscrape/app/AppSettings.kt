@@ -32,7 +32,8 @@ object AppSettings {
     fun visibleTabs(context: Context): List<ScrapeResult.Tab> {
         val p = prefs(context)
         return ScrapeResult.Tab.entries.filter { tab ->
-            p.getBoolean(tabKey(tab), true) &&
+            tab != ScrapeResult.Tab.X_VIDEO && tab != ScrapeResult.Tab.IG_VIDEO &&
+                p.getBoolean(tabKey(tab), true) &&
                 (tab != ScrapeResult.Tab.H6_LIST || h6Enabled(context)) &&
                 (tab != ScrapeResult.Tab.SELECTED || showSelector(context))
         }.ifEmpty { listOf(ScrapeResult.Tab.SUMMARY) }

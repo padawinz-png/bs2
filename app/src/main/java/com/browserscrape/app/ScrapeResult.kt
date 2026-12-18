@@ -15,6 +15,8 @@ class ScrapeResult(val json: JSONObject) {
     private val selected: JSONArray? get() = json.optJSONArray("selected")
 
     enum class Tab(val label: String) {
+        // X_VIDEO and IG_VIDEO are never tabs of their own: the Video tab becomes one of them in
+        // X and Instagram projects.
         SUMMARY("Summary"), IMAGES("Images"), VIDEO("Video"), X_VIDEO("X video"), IG_VIDEO("Instagram"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
         LINKS("Links"), HEADINGS("Headings"), TABLES("Tables"), JSON("JSON")
     }

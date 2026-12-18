@@ -218,6 +218,7 @@ class MainActivity : AppCompatActivity() {
         scraper.folderClass = project.folderNameClass
         scraper.instagram = project.isInstagram
         applyTabs()
+        render() // the Video tab's list depends on the project (X, Instagram or plain)
         if (project.id != previousId) {
             if (autoRunning) setAutoswipe(false)
             setFolderName(null)
@@ -405,10 +406,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyTabs() {
-        // The Instagram tab only exists in Instagram projects.
         val wanted = AppSettings.visibleTabs(this)
-            .filter { it != ScrapeResult.Tab.IG_VIDEO || project.isInstagram }
-            .ifEmpty { listOf(ScrapeResult.Tab.SUMMARY) }
         if (wanted == shownTabs) return
         val current = currentTab()
         shownTabs = wanted
@@ -990,7 +988,8 @@ class MainActivity : AppCompatActivity() {
             val res = ScrapeResult(json)
             result = res
             exportButton.isEnabled = true
-            if (merging && currentTab() == ScrapeResult.Tab.VIDEO) {
+            val effective = effectiveTab()
+            if (merging && effective == ScrapeResult.Tab.VIDEO) {
                 // Load on the Video tab collects videos only; the Images tab keeps its list.
                 videoAdapter.referer = res.url
                 val added = videoAdapter.merge(res.videoList())
@@ -998,7 +997,7 @@ class MainActivity : AppCompatActivity() {
                 render()
                 return@onSuccess
             }
-            val social = when (currentTab()) {
+            val social = when (effective) {
                 ScrapeResult.Tab.X_VIDEO -> xVideos
                 ScrapeResult.Tab.IG_VIDEO -> igVideos
                 else -> null
@@ -1148,6 +1147,19 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    /**
+     * The tab's real content: in an X project the Video tab is the X video list, in an Instagram
+     * project the Instagram video list.
+     */
+    private fun effectiveTab(): ScrapeResult.Tab? = currentTab().let { t ->
+        when {
+            t != ScrapeResult.Tab.VIDEO -> t
+            project.isX -> ScrapeResult.Tab.X_VIDEO
+            project.isInstagram -> ScrapeResult.Tab.IG_VIDEO
+            else -> t
+        }
+    }
+
     private fun currentTab(): ScrapeResult.Tab? =
         tabs.getTabAt(tabs.selectedTabPosition)?.tag as? ScrapeResult.Tab
 
@@ -1158,7 +1170,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        val tab = currentTab() ?: ScrapeResult.Tab.SUMMARY
+        val tab = effectiveTab() ?: ScrapeResult.Tab.SUMMARY
         val showImages = tab == ScrapeResult.Tab.IMAGES && (result != null || imageAdapter.itemCount > 0)
         val showVideos = tab == ScrapeResult.Tab.VIDEO || tab == ScrapeResult.Tab.X_VIDEO || tab == ScrapeResult.Tab.IG_VIDEO
         imagePanel.visibility = if (showImages) View.VISIBLE else View.GONE
