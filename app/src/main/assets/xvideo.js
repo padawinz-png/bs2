@@ -74,7 +74,13 @@
     var r = el.getBoundingClientRect();
     var vh = window.innerHeight || document.documentElement.clientHeight;
     var vw = window.innerWidth || document.documentElement.clientWidth;
-    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+    if (r.width <= 0 || r.height <= 0) return false;
+    // At least half of the player must be visible: a video peeking in at the top or bottom edge
+    // (or scrolled under the site's top bar) doesn't count.
+    var visW = Math.min(r.right, vw) - Math.max(r.left, 0);
+    var visH = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+    if (visW <= 0 || visH <= 0) return false;
+    return (visW * visH) / (r.width * r.height) >= 0.5;
   }
 
   // Video players visible on screen now, identified by their poster image (each X video has its
