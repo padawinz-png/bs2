@@ -2,7 +2,8 @@
 // Instagram plays videos as streams (blob: addresses), but the data it loads for each post or
 // reel lists real .mp4 files ("video_versions", or "video_url" in older data). This listens to
 // those responses and to the JSON embedded in the page, and keeps every video in window.__bsIG.
-// list() only returns videos whose post is on the page right now, and never ads.
+// list() only returns videos whose post is on the page right now, and never ads. In the story
+// viewer it returns the story shown in the address, or every video of the open highlight.
 (function () {
   if (window.__bsIG) return;
   var map = {}, order = [], MAX = 3000;
@@ -22,7 +23,10 @@
   function add(o, ctx) {
     var vs = variantsOf(o);
     if (!vs.length) return;
+    var pk = String(o.pk || String(o.id || '').split('_')[0] || '');
     var key = String(o.pk || o.id || o.code || o.shortcode || vs[0].url);
+    var story = !!ctx.reel;
+    var reel = ctx.reel || '';
     var thumb = '';
     try { thumb = o.image_versions2.candidates[0].url; } catch (e) {}
     thumb = thumb || o.display_url || o.thumbnail_src || '';
@@ -33,7 +37,11 @@
     map[key] = {
       id: key,
       user: user || old.user || '',
-      tweetId: code || old.tweetId || '',
+      // Used in the file name: the post code, or story_<id> / highlight_<id>_<id> for stories.
+      tweetId: story ? (reel.indexOf('highlight:') === 0 ? 'highlight_' + reel.slice(10) + '_' + pk : 'story_' + pk) : (code || old.tweetId || ''),
+      code: story ? '' : code,
+      pk: pk,
+      reel: reel,
       n: ctx.n || old.n || 1,
       url: code ? 'https://www.instagram.com/p/' + code + '/' : '',
       thumb: thumb || old.thumb || '',
@@ -42,7 +50,7 @@
       durationMs: Math.round((o.video_duration || 0) * 1000),
       type: 'video',
       ad: !!ctx.ad || !!old.ad,
-      parent: ctx.code || '',
+      parent: story ? '' : (ctx.code || ''),
       variants: vs
     };
   }
@@ -63,7 +71,13 @@
       var isAd = !!(o.ad_id || o.injected || o.is_ad);
       var u = (o.user && o.user.username) || (o.owner && o.owner.username);
       var code = o.code || o.shortcode;
-      if (isAd || u || code) c = { user: u || ctx.user, code: code || ctx.code, ad: ctx.ad || isAd, n: ctx.n };
+      // A story reel (someone's stories, or a highlight with id "highlight:123").
+      var isReel = !!(o.reel_type || (typeof o.id === 'string' && o.id.indexOf('highlight:') === 0) ||
+        (Array.isArray(o.items) && (o.expiring_at || o.latest_reel_media || o.media_count) && (o.user || o.owner)));
+      if (isAd || u || code || isReel) c = {
+        user: u || ctx.user, code: isReel ? '' : (code || ctx.code), ad: ctx.ad || isAd, n: ctx.n,
+        reel: isReel ? String(o.id || (o.user && o.user.pk) || 'story') : ctx.reel
+      };
       if (o.video_versions || (o.video_url && o.is_video !== false)) { try { add(o, c); } catch (e) {} }
       for (var k in o) {
         var v = o[k];
@@ -71,7 +85,7 @@
         if ((k === 'carousel_media' || k === 'edge_sidecar_to_children') && Array.isArray(v)) {
           for (var j = v.length - 1; j >= 0; j--) {
             stack.push(v[j]);
-            ctxs.push({ user: c.user, code: c.code, ad: c.ad, n: j + 1 });
+            ctxs.push({ user: c.user, code: c.code, ad: c.ad, n: j + 1, reel: c.reel });
           }
           continue;
         }
@@ -167,14 +181,33 @@
     return codes;
   }
 
+  // The story viewer: /stories/<user>/<story id>/ or /stories/highlights/<highlight id>/.
+  function storyPage() {
+    var m = /^\/stories\/highlights\/(\d+)/.exec(location.pathname);
+    if (m) return { highlight: 'highlight:' + m[1] };
+    m = /^\/stories\/([^\/]+)\/?(\d+)?/.exec(location.pathname);
+    if (m) return { user: m[1], pk: m[2] || '' };
+    return null;
+  }
+
   window.__bsIG = {
     scan: scan,
     list: function () {
       scanEmbedded();
+      var all = order.map(function (k) { return map[k]; }).filter(function (v) { return !v.ad; });
+      var sp = storyPage();
+      if (sp) {
+        return all.filter(function (v) {
+          if (!v.reel) return false;
+          if (sp.highlight) return v.reel === sp.highlight;
+          if (sp.pk) return v.pk === sp.pk;
+          return v.user === sp.user && v.reel.indexOf('highlight:') !== 0;
+        });
+      }
       var codes = onPage();
       return order.map(function (k) { return map[k]; }).filter(function (v) {
         if (v.ad) return false;
-        return (v.tweetId && codes[v.tweetId]) || (v.parent && codes[v.parent]);
+        return (v.code && codes[v.code]) || (v.parent && codes[v.parent]);
       });
     }
   };
