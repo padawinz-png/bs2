@@ -42,7 +42,7 @@ class ScrapeResult(val json: JSONObject) {
 
     fun videoList(): List<VideoAdapter.Video> {
         val arr = json.optJSONArray("videos") ?: return emptyList()
-        return (0 until arr.length()).map { arr.getJSONObject(it) }.map { VideoAdapter.Video(it.optString("src"), it.optString("poster")) }
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.map { VideoAdapter.Video(it.optString("src"), it.optString("poster"), it.optInt("w"), it.optInt("h")) }
     }
 
     fun imageList(): List<ImageAdapter.Image> = (0 until images.length()).map {

@@ -454,6 +454,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setUpVideos() {
         videoAdapter = VideoAdapter(
+            webView.settings.userAgentString,
             onPlay = { v -> VideoPlayer.show(this, v.src, imageAdapter.referer.ifBlank { scraper.currentUrl.orEmpty() }, webView.settings.userAgentString) },
             onChanged = { updateVideoHeader() },
         )
@@ -876,6 +877,7 @@ class MainActivity : AppCompatActivity() {
             exportButton.isEnabled = true
             if (merging && currentTab() == ScrapeResult.Tab.VIDEO) {
                 // Load on the Video tab collects videos only; the Images tab keeps its list.
+                videoAdapter.referer = res.url
                 val added = videoAdapter.merge(res.videoList())
                 status.text = "Found ${res.videoList().size} videos, $added new"
                 render()
@@ -1045,6 +1047,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         scraper.cancel()
         imageAdapter.shutdown()
+        videoAdapter.shutdown()
         downloader.shutdown()
         super.onDestroy()
     }

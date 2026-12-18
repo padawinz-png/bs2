@@ -24,6 +24,12 @@
             android:singleLine="true"
             android:textAppearance="?attr/textAppearanceBodyMedium" />
         <TextView
+            android:id="@+id/resolution"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:textAppearance="?attr/textAppearanceLabelMedium" />
+        <TextView
             android:id="@+id/detail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

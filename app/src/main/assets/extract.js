@@ -82,13 +82,13 @@
   // .mp4 videos: <video> and <source> tags, links, data attributes, and files the page has fetched.
   // Streams (blob: URLs) can't be saved, so they are skipped.
   var videos = [], seenVideos = {};
-  function addVideo(u, poster) {
+  function addVideo(u, poster, w, h) {
     if (!u) return;
     u = abs(u);
     if (u.indexOf('blob:') === 0 || u.indexOf('data:') === 0 || !/\.mp4([?#]|$)/i.test(u)) return;
     if (seenVideos[u] || videos.length >= MAX_ITEMS) return;
     seenVideos[u] = 1;
-    videos.push({ src: u, poster: poster ? abs(poster) : '' });
+    videos.push({ src: u, poster: poster ? abs(poster) : '', w: w || 0, h: h || 0 });
   }
   function blockVideo(u) { if (u) seenVideos[abs(u)] = 1; } // inside a blocked area: never list it
   document.querySelectorAll('video').forEach(function (v) {
@@ -97,8 +97,8 @@
       v.querySelectorAll('source').forEach(function (s) { blockVideo(s.getAttribute('src')); });
       return;
     }
-    addVideo(v.currentSrc || v.getAttribute('src'), v.poster);
-    v.querySelectorAll('source').forEach(function (s) { addVideo(s.getAttribute('src'), v.poster); });
+    addVideo(v.currentSrc || v.getAttribute('src'), v.poster, v.videoWidth, v.videoHeight);
+    v.querySelectorAll('source').forEach(function (s) { addVideo(s.getAttribute('src'), v.poster, v.videoWidth, v.videoHeight); });
   });
   document.querySelectorAll('a[href]').forEach(function (a) { if (inBlockedArea(a)) blockVideo(a.href); else addVideo(a.href, ''); });
   document.querySelectorAll('[data-src], [data-video], [data-url], [data-mp4]').forEach(function (el) {
