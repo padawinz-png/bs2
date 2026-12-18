@@ -63,7 +63,8 @@ class MainActivity : AppCompatActivity() {
     private var appliedDefaultSort: String? = null
 
     private var result: ScrapeResult? = null
-    private var pageVisible = false
+    /** The page view is always shown (Default project included). */
+    private var pageVisible = true
     private var pendingDownload: (() -> Unit)? = null
     private var shownTabs: List<ScrapeResult.Tab> = emptyList()
     private var panel = Panel.NORMAL
@@ -191,7 +192,7 @@ class MainActivity : AppCompatActivity() {
             if (BuildConfig.CHROME_TRACKING) setOnClickListener { scrapeChromePage() } else visibility = View.GONE
         }
         rescrapeButton.setOnClickListener { rescrape() }
-        togglePageButton.setOnClickListener { setPageVisible(!pageVisible) }
+        togglePageButton.visibility = View.GONE
         exportButton.setOnClickListener { showExportMenu(it) }
         setUpH6Buttons()
 
@@ -200,7 +201,6 @@ class MainActivity : AppCompatActivity() {
                 if (pickMode) setPickMode(false)
                 else if (panel != Panel.NORMAL) setPanel(Panel.NORMAL)
                 else if ((pageVisible || projectMode) && webView.canGoBack()) webView.goBack()
-                else if (pageVisible && !projectMode) setPageVisible(false)
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         })
@@ -1695,10 +1695,10 @@ class MainActivity : AppCompatActivity() {
         progress.visibility = if (busy) View.VISIBLE else View.INVISIBLE
     }
 
-    private fun setPageVisible(visible: Boolean) {
-        if (!projectMode) pageVisible = visible
+    private fun setPageVisible(@Suppress("UNUSED_PARAMETER") visible: Boolean) {
+        pageVisible = true // always shown
         layoutPanels()
-        togglePageButton.setText(if (visible) R.string.hide_page else R.string.show_page)
+        togglePageButton.setText(R.string.hide_page)
     }
 
     private fun hideKeyboard() {
