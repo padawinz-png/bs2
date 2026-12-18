@@ -465,6 +465,18 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btn_load_videos).setOnClickListener { loadImages() }
         findViewById<Button>(R.id.btn_clear_videos).setOnClickListener { videoAdapter.clear() }
+        findViewById<Button>(R.id.btn_sort_videos).setOnClickListener { anchor ->
+            val popup = PopupMenu(this, anchor)
+            VideoAdapter.Sort.entries.forEachIndexed { i, s -> popup.menu.add(0, i, i, s.label) }
+            popup.setOnMenuItemClickListener { item ->
+                val chosen = VideoAdapter.Sort.entries[item.itemId]
+                videoAdapter.setSort(chosen)
+                (anchor as Button).text = "Sort: ${chosen.label}"
+                findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.video_list).scrollToPosition(0)
+                true
+            }
+            popup.show()
+        }
         findViewById<Button>(R.id.btn_select_all_videos).setOnClickListener { videoAdapter.selectAll(!videoAdapter.allSelected) }
         findViewById<Button>(R.id.btn_download_selected_videos).setOnClickListener { downloadVideos(videoAdapter.selected) }
         findViewById<Button>(R.id.btn_remove_selected_videos).setOnClickListener { videoAdapter.removeSelected() }

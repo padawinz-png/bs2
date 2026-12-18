@@ -1,6 +1,9 @@
 package com.browserscrape.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.util.LruCache
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -9,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.widget.CheckBox
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import java.net.HttpURLConnection
@@ -27,6 +31,47 @@ class VideoAdapter(
 
     data class Video(val src: String, val poster: String, val pageWidth: Int = 0, val pageHeight: Int = 0)
 
+    enum class Sort(val label: String) {
+        PAGE("Page order"),
+        SIZE_DESC("File size: largest first"),
+        SIZE_ASC("File size: smallest first"),
+        RES_DESC("Resolution: largest first"),
+        RES_ASC("Resolution: smallest first"),
+        LEN_DESC("Length: longest first"),
+        LEN_ASC("Length: shortest first"),
+    }
+
+    private var sort = Sort.PAGE
+
+    /** Sorts the list; videos not measured yet are measured and go last until their details arrive. */
+    fun setSort(s: Sort) {
+        sort = s
+        if (s != Sort.PAGE) all.forEach { if (it.src !in infos) measure(it.src) }
+        refresh()
+    }
+
+    private fun sorted(list: List<Video>): List<Video> {
+        val key: (Video) -> Long? = when (sort) {
+            Sort.PAGE -> return list
+            Sort.SIZE_DESC, Sort.SIZE_ASC -> { v -> infos[v.src]?.bytes?.takeIf { it > 0 } }
+            Sort.RES_DESC, Sort.RES_ASC -> { v ->
+                val i = infos[v.src]
+                when {
+                    i != null && i.width > 0 -> i.width.toLong() * i.height
+                    v.pageWidth > 0 -> v.pageWidth.toLong() * v.pageHeight
+                    else -> null
+                }
+            }
+            Sort.LEN_DESC, Sort.LEN_ASC -> { v -> infos[v.src]?.durationMs?.takeIf { it > 0 } }
+        }
+        val descending = sort in setOf(Sort.SIZE_DESC, Sort.RES_DESC, Sort.LEN_DESC)
+        val (known, unknown) = list.partition { key(it) != null }
+        val s = known.sortedBy { key(it)!! }
+        return (if (descending) s.reversed() else s) + unknown
+    }
+
+    private val refreshRunnable = Runnable { refresh() }
+
     private data class Info(val width: Int, val height: Int, val bytes: Long, val durationMs: Long)
 
     /** Every collected video; [videos] is what the name filter lets through. */
@@ -37,6 +82,11 @@ class VideoAdapter(
     private val folderBySrc = HashMap<String, String>()
     private val infos = HashMap<String, Info>()
     private val inFlight = HashSet<String>()
+    /** Thumbnails: the page's poster image, or a frame from about 1 second into the video. */
+    private val thumbs = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+    private val noThumb = HashSet<String>()
     private val pool = Executors.newFixedThreadPool(2)
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
@@ -57,7 +107,7 @@ class VideoAdapter(
     }
 
     private fun refresh() {
-        videos = all.filter { v -> val n = Project.fileNameOf(v.src); nameFilters.none { Project.videoNameMatches(n, it) } }
+        videos = sorted(all.filter { v -> val n = Project.fileNameOf(v.src); nameFilters.none { Project.videoNameMatches(n, it) } })
         val shown = videos.mapTo(HashSet()) { it.src }
         selectedSrcs.retainAll(shown)
         notifyDataSetChanged()
@@ -75,6 +125,7 @@ class VideoAdapter(
         currentFolder?.let { f -> added.forEach { folderBySrc.putIfAbsent(it.src, f) } }
         all = all + added
         val before = videos.size
+        if (sort != Sort.PAGE) added.forEach { measure(it.src) }
         refresh()
         return videos.size - before
     }
@@ -131,24 +182,39 @@ class VideoAdapter(
             onChanged()
         }
         h.itemView.setOnClickListener { onPlay(v) }
+        val thumb = thumbs.get(v.src)
+        h.thumb.setImageBitmap(thumb)
+        h.thumbLabel.text = when {
+            thumb != null -> ""
+            info == null -> "…"
+            else -> "▶"
+        }
+        // Measure on first view; fetch the thumbnail again if it was evicted from the cache.
         if (info == null) measure(v.src)
+        else if (thumb == null && v.src !in noThumb) measure(v.src, thumbOnly = true, poster = v.poster)
     }
 
-    private fun measure(src: String) {
+    private fun measure(src: String, thumbOnly: Boolean = false, poster: String? = null) {
         if (!inFlight.add(src)) return
         val ref = referer
+        val posterUrl = poster ?: all.firstOrNull { it.src == src }?.poster.orEmpty()
         pool.execute {
             val headers = HashMap<String, String>().apply {
                 put("User-Agent", userAgent)
                 if (ref.isNotEmpty()) put("Referer", ref)
                 CookieManager.getInstance().getCookie(src)?.let { put("Cookie", it) }
             }
-            val bytes = runCatching { size(src, headers) }.getOrDefault(-1L)
+            var thumb: Bitmap? = posterUrl.takeIf { it.isNotBlank() }?.let { p -> runCatching { fetchPoster(p, headers) }.getOrNull() }
+            val bytes = if (thumbOnly) -1L else runCatching { size(src, headers) }.getOrDefault(-1L)
             var w = 0; var h = 0; var dur = 0L
-            runCatching {
+            if (!thumbOnly || thumb == null) runCatching {
                 val r = MediaMetadataRetriever()
                 try {
                     r.setDataSource(src, headers)
+                    if (thumb == null) thumb = runCatching {
+                        (r.getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            ?: r.getFrameAtTime())?.let(::scaleDown)
+                    }.getOrNull()
                     w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
                     h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                     dur = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
@@ -158,11 +224,42 @@ class VideoAdapter(
             }
             main.post {
                 inFlight.remove(src)
-                infos[src] = Info(w, h, bytes, dur)
-                val idx = videos.indexOfFirst { it.src == src }
-                if (idx >= 0) notifyItemChanged(idx)
+                if (thumb != null) thumbs.put(src, thumb) else noThumb += src
+                if (!thumbOnly) infos[src] = Info(w, h, bytes, dur)
+                if (sort != Sort.PAGE) {
+                    // Re-sort as measurements arrive, a few times a second at most.
+                    main.removeCallbacks(refreshRunnable)
+                    main.postDelayed(refreshRunnable, 400)
+                } else {
+                    val idx = videos.indexOfFirst { it.src == src }
+                    if (idx >= 0) notifyItemChanged(idx)
+                }
             }
         }
+    }
+
+    private fun fetchPoster(url: String, headers: Map<String, String>): Bitmap? {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000; readTimeout = 15_000
+            headers.forEach { (k, v) -> if (k != "Cookie") setRequestProperty(k, v) }
+            CookieManager.getInstance().getCookie(url)?.let { setRequestProperty("Cookie", it) }
+        }
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val data = conn.inputStream.use { it.readBytes() }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= THUMB_PX) sample *= 2
+            return BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        } finally { conn.disconnect() }
+    }
+
+    private fun scaleDown(b: Bitmap): Bitmap {
+        if (b.width <= THUMB_PX) return b
+        val s = Bitmap.createScaledBitmap(b, THUMB_PX, (b.height.toLong() * THUMB_PX / b.width).toInt().coerceAtLeast(1), true)
+        if (s !== b) b.recycle()
+        return s
     }
 
     /** File size from a HEAD request, or from a one-byte range request if the server won't say. */
@@ -187,12 +284,16 @@ class VideoAdapter(
 
     class Holder(v: View) : RecyclerView.ViewHolder(v) {
         val select: CheckBox = v.findViewById(R.id.select)
+        val thumb: ImageView = v.findViewById(R.id.thumb)
+        val thumbLabel: TextView = v.findViewById(R.id.thumb_label)
         val name: TextView = v.findViewById(R.id.name)
         val resolution: TextView = v.findViewById(R.id.resolution)
         val detail: TextView = v.findViewById(R.id.detail)
     }
 
     companion object {
+        private const val THUMB_PX = 320
+
         fun formatBytes(n: Long): String = when {
             n >= 1024L * 1024 * 1024 -> String.format("%.2f GB", n / 1073741824.0)
             n >= 1024 * 1024 -> String.format("%.1f MB", n / 1048576.0)

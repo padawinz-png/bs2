@@ -451,8 +451,14 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:gravity="end"
-                    android:paddingEnd="8dp"
+                    android:paddingEnd="4dp"
                     android:textAppearance="?attr/textAppearanceLabelMedium" />
+                <Button
+                    android:id="@+id/btn_sort_videos"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Sort: Page order" />
             </LinearLayout>
             <HorizontalScrollView
                 android:layout_width="match_parent"

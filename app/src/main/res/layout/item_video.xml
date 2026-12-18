@@ -11,6 +11,25 @@
         android:id="@+id/select"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
+    <FrameLayout
+        android:layout_width="112dp"
+        android:layout_height="63dp"
+        android:layout_marginVertical="4dp"
+        android:layout_marginEnd="8dp"
+        android:background="#33000000">
+        <ImageView
+            android:id="@+id/thumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Video thumbnail"
+            android:scaleType="centerCrop" />
+        <TextView
+            android:id="@+id/thumb_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:textAppearance="?attr/textAppearanceLabelMedium" />
+    </FrameLayout>
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
