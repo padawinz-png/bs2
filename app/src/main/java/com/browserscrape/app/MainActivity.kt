@@ -400,7 +400,10 @@ class MainActivity : AppCompatActivity() {
         imageAdapter = ImageAdapter(
             this, webView.settings.userAgentString,
             onBlock = { blockImage(it) },
-            onOpen = { ImageViewer.show(this, it.src, imageAdapter.referer) },
+            onOpen = { img ->
+                val shown = imageAdapter.visible
+                ImageViewer.show(this, shown.map { it.src }, shown.indexOf(img).coerceAtLeast(0), imageAdapter.referer, webView.settings.userAgentString)
+            },
             onChanged = { updateImageHeader() },
         )
         // Grid: as many ~120dp columns as fit, at least 3.

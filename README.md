@@ -21,7 +21,7 @@ Note: the in-app page does not share Chrome's sign-ins, so for logged-in pages s
 
 ## Images tab
 
-Shows the page's images as a grid of thumbnails, each with its real resolution (read from the image file), file type and size. Tap a thumbnail to see the image full size (pinch to zoom). Tick images (or long-press a thumbnail) to download or remove them; the ⊘ button blocks one. **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
+Shows the page's images as a grid of thumbnails, each with its real resolution (read from the image file), file type and size. Tap a thumbnail to see the image full size; swipe left or right for the next or previous image, pinch to zoom. Tick images (or long-press a thumbnail) to download or remove them; the ⊘ button blocks one. **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
 
 ## H6 title list
 
