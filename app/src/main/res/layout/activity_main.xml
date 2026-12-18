@@ -376,53 +376,46 @@
                     android:layout_height="wrap_content"
                     android:text="Sort: Page order" />
             </LinearLayout>
-            <HorizontalScrollView
+            <com.google.android.material.chip.ChipGroup
+                xmlns:app="http://schemas.android.com/apk/res-auto"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:scrollbars="none">
-                <LinearLayout
+                app:chipSpacingHorizontal="4dp"
+                app:chipSpacingVertical="0dp">
+                <Button
+                    android:id="@+id/btn_select_all"
+                    style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <Button
-                        android:id="@+id/btn_select_all"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Select all" />
-                    <Button
-                        android:id="@+id/btn_download_selected"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:enabled="false"
-                        android:text="Download selected" />
-                    <Button
-                        android:id="@+id/btn_remove_selected"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:enabled="false"
-                        android:text="Remove selected" />
-                    <Button
-                        android:id="@+id/btn_block_selected"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:enabled="false"
-                        android:text="Block selected" />
-                    <Button
-                        android:id="@+id/btn_download_all"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="Download all" />
-                </LinearLayout>
-            </HorizontalScrollView>
+                    android:text="Select all" />
+                <Button
+                    android:id="@+id/btn_download_selected"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:text="Download selected" />
+                <Button
+                    android:id="@+id/btn_block_selected"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:text="Block selected" />
+                <Button
+                    android:id="@+id/btn_remove_selected"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:enabled="false"
+                    android:text="Remove selected" />
+                <Button
+                    android:id="@+id/btn_download_all"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Download all" />
+            </com.google.android.material.chip.ChipGroup>
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/image_list"
                 android:layout_width="match_parent"

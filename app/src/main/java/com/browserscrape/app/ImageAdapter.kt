@@ -25,7 +25,6 @@ import java.util.concurrent.Executors
 class ImageAdapter(
     context: Context,
     private val userAgent: String,
-    private val onBlock: (Image) -> Unit,
     private val onOpen: (Image) -> Unit,
     /** Called when the header text or the selection changes. */
     private val onChanged: () -> Unit,
@@ -147,14 +146,6 @@ class ImageAdapter(
         refresh()
     }
 
-    /** True when the project has a size or resolution minimum and this image is known to meet it. */
-    private fun meetsLimits(img: Image): Boolean {
-        if (filter.minBytes <= 0 && filter.minPixels <= 0) return false
-        if (filter.minBytes > 0 && (bytes(img) ?: return false) < filter.minBytes) return false
-        if (filter.minPixels > 0 && (pixels(img) ?: return false) < filter.minPixels) return false
-        return true
-    }
-
     fun setFilter(f: Filter) {
         filter = f
         refresh()
@@ -238,8 +229,6 @@ class ImageAdapter(
 
     override fun onBindViewHolder(h: Holder, position: Int) {
         val img = images[position]
-        h.block.setOnClickListener { onBlock(img) }
-        h.block.visibility = if (meetsLimits(img)) View.GONE else View.VISIBLE
 
         h.select.setOnCheckedChangeListener(null)
         h.select.isChecked = img.src in selectedSrcs
@@ -347,7 +336,6 @@ class ImageAdapter(
         val resolution: TextView = v.findViewById(R.id.resolution)
         val details: TextView = v.findViewById(R.id.details)
         val folder: TextView = v.findViewById(R.id.folder)
-        val block: View = v.findViewById(R.id.block)
 
     }
 

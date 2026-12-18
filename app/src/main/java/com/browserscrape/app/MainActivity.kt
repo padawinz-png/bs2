@@ -421,7 +421,6 @@ class MainActivity : AppCompatActivity() {
         downloader = ImageDownloader(this, webView.settings.userAgentString)
         imageAdapter = ImageAdapter(
             this, webView.settings.userAgentString,
-            onBlock = { blockImage(it) },
             onOpen = { img ->
                 val shown = imageAdapter.visible
                 ImageViewer.show(this, shown.map { it.src }, shown.indexOf(img).coerceAtLeast(0), imageAdapter.referer, webView.settings.userAgentString)
@@ -644,12 +643,6 @@ class MainActivity : AppCompatActivity() {
             },
         )
     }
-
-    private fun blockImage(img: ImageAdapter.Image) {
-        ProjectStore.block(this, project.id, img.src)
-        reloadProject()
-    }
-
 
     // ---- Pick tool ----
 
