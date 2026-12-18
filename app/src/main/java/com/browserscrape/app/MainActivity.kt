@@ -351,15 +351,15 @@ class MainActivity : AppCompatActivity() {
     private fun showProjectMenu(anchor: View) {
         val projects = ProjectStore.all(this)
         val popup = PopupMenu(this, anchor)
+        val newId = projects.size
+        val editId = projects.size + 1
+        popup.menu.add(0, newId, 0, "+  New project…")
+        popup.menu.add(0, editId, 1, "✎  Edit “${project.name}”…")
         projects.forEachIndexed { i, p ->
-            popup.menu.add(0, i, i, if (p.id == project.id) "${p.name}  ✓" else p.name)
+            popup.menu.add(1, i, i + 2, if (p.id == project.id) "${p.name}  ✓" else p.name)
                 .setIcon(ProjectIcons.drawable(this, p.id, 24))
         }
         if (Build.VERSION.SDK_INT >= 29) popup.setForceShowIcon(true)
-        val newId = projects.size
-        val editId = projects.size + 1
-        popup.menu.add(1, newId, newId, "+  New project…")
-        popup.menu.add(1, editId, editId, "✎  Edit “${project.name}”…")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 newId -> showNewProjectDialog()
@@ -794,6 +794,15 @@ class MainActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.pick_info).text = "Username: $name" +
                 if (classes.isNotEmpty()) "\nSaved class “$classes” to ${project.name}." else ""
         }
+        findViewById<Button>(R.id.pick_add_username).setOnClickListener {
+            val p = picked ?: return@setOnClickListener
+            val name = Project.safeFolder(p.optString("text").replace(Regex("\\s+"), " ").trim().take(100)).trim()
+            if (name.isBlank()) return@setOnClickListener
+            val added = DownloadCounter.addUser(this, project.id, name)
+            val msg = if (added) "Added username “$name” to ${project.name}" else "“$name” is already in ${project.name}"
+            findViewById<TextView>(R.id.pick_info).text = msg
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
         findViewById<Button>(R.id.pick_check).setOnClickListener { picked?.let(::showElementDetails) }
         findViewById<Button>(R.id.pick_block_area).setOnClickListener {
             val p = picked ?: return@setOnClickListener
@@ -848,7 +857,7 @@ class MainActivity : AppCompatActivity() {
             if (panel == Panel.FULL) setPanel(Panel.NORMAL)
             if (!projectMode && !pageVisible) setPageVisible(true)
             findViewById<TextView>(R.id.pick_info).text = "Tap something on the page to select it."
-            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_folder, R.id.pick_check, R.id.pick_block_area, R.id.pick_copy)
+            listOf(R.id.pick_parent, R.id.pick_add_image, R.id.pick_similar, R.id.pick_folder, R.id.pick_add_username, R.id.pick_check, R.id.pick_block_area, R.id.pick_copy)
                 .forEach { findViewById<Button>(it).isEnabled = false }
             webView.evaluateJavascript(pickScript, null)
         } else {
@@ -878,6 +887,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.pick_block_area).isEnabled = json.optString("selector").isNotBlank()
         findViewById<Button>(R.id.pick_check).isEnabled = true
         findViewById<Button>(R.id.pick_folder).isEnabled = text.isNotBlank()
+        findViewById<Button>(R.id.pick_add_username).isEnabled = text.isNotBlank()
         if (checkDialog != null) updateCheck(json)
     }
 

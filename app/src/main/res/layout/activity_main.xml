@@ -295,7 +295,16 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:enabled="false"
-                    android:text="Username" />
+                    android:text="Username location" />
+
+                <Button
+                    android:id="@+id/pick_add_username"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:enabled="false"
+                    android:text="Add username" />
                 <Button
                     android:id="@+id/pick_check"
                     style="@style/Widget.Material3.Button.TextButton"

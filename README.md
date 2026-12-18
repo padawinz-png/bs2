@@ -43,7 +43,11 @@ Build with `./gradlew assembleFullDebug` or `./gradlew assembleLiteDebug`.
 
 ## Projects
 
-The project editor has two tabs: **Settings** (everything below) and **Users**, a list of every username that has had images or videos downloaded in the project, with how many of each and when the last one was saved (most recent first).
+The project editor has two tabs: **Settings** (everything below) and **Users**, a list of every username that has had images or videos downloaded in the project (or was saved with **Add username** in the pick tool), with how many of each and when the last one was saved (most recent first). Each user has:
+- **Delete**: removes the username from the list (and any connection). Downloaded files are kept.
+- **Connect**: pick a username from any project (shown as "name — project") to connect with, so both save to one folder; e.g. John1 on one site and John2 on another. If only one of them already has downloads, its folder and name are used. If both have folders, or neither does, you're asked which one to use. After that, downloads for either username go to `<that project's folder>/<chosen name>/images|videos`, named `<chosen name>N`, numbered on from both. The user's row shows what it's connected to and where it saves; **Disconnect** undoes it.
+
+The project menu (top left) lists **New project** and **Edit project** first, then your projects.
 
 The button at the top left picks the active project or creates a new one. A project has a name and a base URL. When you open it, the app loads that site in a large page view and hides the URL bar, the action buttons and the status line, so there is more room for browsing. Tap **Load** on the Images tab to scrape the page as it is now. The built-in **Default** project has no base URL, so it shows the full controls for scraping one-off links.
 
@@ -75,7 +79,8 @@ A switch in the project editor. When on, every Load (top Load, the Images and Vi
 
 The pick icon (left of the settings gear) turns on pick mode: tap anything on the page and it's highlighted. Then:
 - **Add image**: add the picked image to the Images tab (it finds images under overlays too)
-- **Username**: use the picked text as the username. It shows in Summary as `Username: x`, new images and videos are tagged with it, and downloads go to `<project>/<username>/images|videos`. The element's classes are saved to the project; under Edit project › Username from page, switch on the classes to read the username from. Several can be on (sites show the username in different places depending on the page and scrolling): each newly picked one is switched on, and on every load the first one found on screen wins, in the order shown.
+- **Add username**: saves the picked text as a username in the project's Users list, without downloading anything (handy for connecting it to another project's username first).
+- **Username location**: use the picked text as the username. It shows in Summary as `Username: x`, new images and videos are tagged with it, and downloads go to `<project>/<username>/images|videos`. The element's classes are saved to the project; under Edit project › Username from page, switch on the classes to read the username from. Several can be on (sites show the username in different places depending on the page and scrolling): each newly picked one is switched on, and on every load the first one found on screen wins, in the order shown.
 - **Done** (or Back) leaves pick mode
 
 ## Settings

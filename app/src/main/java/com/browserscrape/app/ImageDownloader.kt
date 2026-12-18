@@ -28,6 +28,7 @@ import java.util.concurrent.Executors
  * of: the files already in that folder, and the app's own count ([DownloadCounter]).
  *
  * The project folder is the one chosen in the project, or Downloads/BrowserScrape/<project>.
+ * A username connected to another one ([UserLinks]) saves into that one's project and username folder.
  */
 class ImageDownloader(private val context: Context, private val userAgent: String) {
 
@@ -81,20 +82,24 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
                     MetadataStripper.strip(tmp)
                     // 3. Name and save
                     val ext = extensionFor(mime, item.src, tmp, video)
-                    val model = item.folderName?.let(Project::safeFolder)?.takeIf { it.isNotBlank() }
+                    val user = item.folderName?.let(Project::safeFolder)?.takeIf { it.isNotBlank() }
+                    // A user connected to another project's username saves into that one's folder.
+                    val home = user?.let { UserLinks.home(context, project.id, it) }
+                    val homeProject = home?.let { h -> if (h.projectId == project.id) project else ProjectStore.get(context, h.projectId) } ?: project
+                    val model = home?.let { Project.safeFolder(it.name).takeIf(String::isNotBlank) } ?: user
                     val path = listOfNotNull(model, kind)
-                    val dest = folders.getOrPut(path.joinToString("/")) { destination(project, path) }
+                    val dest = folders.getOrPut(homeProject.id + "/" + path.joinToString("/")) { destination(homeProject, path) }
                     val prefix = model ?: project.defaultFolderName
-                    val key = path.joinToString("/") + "|" + prefix
+                    val key = homeProject.id + "/" + path.joinToString("/") + "|" + prefix
                     val next = counters.getOrPut(key) {
-                        maxOf(highestNumber(dest.names, prefix), DownloadCounter.lastNumber(context, project.id, prefix, video))
+                        maxOf(highestNumber(dest.names, prefix), DownloadCounter.lastNumber(context, homeProject.id, prefix, video))
                     } + 1
                     counters[key] = next
                     val name = "$prefix$next.$ext"
                     progress(i, 2, 0f, "Saving $n of $total as $name")
                     dest.save(name, mimeFor(ext, mime), tmp)
                     dest.names += name
-                    DownloadCounter.record(context, project.id, prefix, video, next, isUser = model != null)
+                    DownloadCounter.record(context, project.id, user, video, next, prefix, homeProject.id)
                     lastWhere = dest.description
                     saved++
                 } catch (e: Exception) {

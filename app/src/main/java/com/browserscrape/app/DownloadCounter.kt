@@ -18,24 +18,67 @@ object DownloadCounter {
     fun lastNumber(c: Context, projectId: String, model: String, video: Boolean): Int =
         load(c, projectId).optJSONObject("last")?.optInt(key(model, video)) ?: 0
 
-    /** Records one saved file. [isUser] is false when the name is the project's (no username). */
+    private fun store(c: Context, projectId: String, o: JSONObject) =
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(projectId, o.toString()).apply()
+
+    /** The users object, keyed by name; finds an existing entry whatever its case. */
+    private fun userEntry(o: JSONObject, name: String, create: Boolean): JSONObject? {
+        val users = o.optJSONObject("users") ?: if (create) JSONObject().also { o.put("users", it) } else return null
+        users.keys().forEach { k -> if (k.equals(name, ignoreCase = true)) return users.optJSONObject(k) }
+        return if (create) JSONObject().also { users.put(name, it) } else null
+    }
+
+    /**
+     * Records one saved file. [user] gets the count in this project (null when the file was named after
+     * the project). The file number is kept under [numberProjectId]/[prefix], which differ from this
+     * project and username when the user is connected to one in another project.
+     */
     @Synchronized
-    fun record(c: Context, projectId: String, model: String, video: Boolean, number: Int, isUser: Boolean = true) {
+    fun record(c: Context, projectId: String, user: String?, video: Boolean, number: Int, prefix: String, numberProjectId: String = projectId) {
         val o = load(c, projectId)
         val total = if (video) "videos" else "images"
         o.put(total, o.optInt(total) + 1)
-        if (isUser) {
-            val users = o.optJSONObject("users") ?: JSONObject().also { o.put("users", it) }
-            val u = users.optJSONObject(model) ?: JSONObject().also { users.put(model, it) }
+        if (user != null) {
+            val u = userEntry(o, user, create = true)!!
             u.put(total, u.optInt(total) + 1)
             u.put("lastAt", System.currentTimeMillis())
         }
-        val last = o.optJSONObject("last") ?: JSONObject().also { o.put("last", it) }
-        last.put(key(model, video), maxOf(number, last.optInt(key(model, video))))
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(projectId, o.toString()).apply()
+        val n = if (numberProjectId == projectId) o else load(c, numberProjectId)
+        val last = n.optJSONObject("last") ?: JSONObject().also { n.put("last", it) }
+        last.put(key(prefix, video), maxOf(number, last.optInt(key(prefix, video))))
+        store(c, projectId, o)
+        if (n !== o) store(c, numberProjectId, n)
     }
 
-    data class User(val name: String, val images: Int, val videos: Int, val lastAt: Long)
+    /** Saves a username in the project without any downloads. Returns false if it was already there. */
+    @Synchronized
+    fun addUser(c: Context, projectId: String, name: String): Boolean {
+        val o = load(c, projectId)
+        if (userEntry(o, name, create = false) != null ||
+            o.optJSONObject("last")?.keys()?.asSequence()?.any { it.substringBeforeLast('|') == name.lowercase() } == true) return false
+        userEntry(o, name, create = true)!!.put("addedAt", System.currentTimeMillis())
+        store(c, projectId, o)
+        return true
+    }
+
+    /** Removes a username from the project's list (its files are left alone). */
+    @Synchronized
+    fun deleteUser(c: Context, projectId: String, name: String) {
+        val o = load(c, projectId)
+        o.optJSONObject("users")?.let { users ->
+            users.keys().asSequence().toList().filter { it.equals(name, ignoreCase = true) }.forEach { users.remove(it) }
+        }
+        o.optJSONObject("last")?.let { last ->
+            last.keys().asSequence().toList().filter { it.substringBeforeLast('|') == name.lowercase() }.forEach { last.remove(it) }
+        }
+        store(c, projectId, o)
+        UserLinks.unlink(c, projectId, name)
+    }
+
+    /** [images] is -1 for names downloaded before counts were kept. [lastAt] is when it was added if nothing was downloaded. */
+    data class User(val name: String, val images: Int, val videos: Int, val lastAt: Long) {
+        val hasFiles get() = images != 0 || videos != 0
+    }
 
     /**
      * Usernames that have had images or videos downloaded in this project, most recent first.
@@ -47,7 +90,7 @@ object DownloadCounter {
         o.optJSONObject("users")?.let { users ->
             users.keys().forEach { name ->
                 val u = users.optJSONObject(name) ?: return@forEach
-                out[name.lowercase()] = User(name, u.optInt("images"), u.optInt("videos"), u.optLong("lastAt"))
+                out[name.lowercase()] = User(name, u.optInt("images"), u.optInt("videos"), u.optLong("lastAt").takeIf { it > 0 } ?: u.optLong("addedAt"))
             }
         }
         o.optJSONObject("last")?.keys()?.forEach { key ->

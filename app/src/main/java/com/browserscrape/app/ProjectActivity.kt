@@ -148,22 +148,118 @@ class ProjectActivity : AppCompatActivity() {
             setPadding(0, (top * dp).toInt(), 0, 0)
         }
         if (users.isEmpty()) {
-            list.addView(line("No downloads with a username yet. Usernames show up here once images or videos tagged with them are downloaded.",
+            list.addView(line("No usernames yet. Usernames show up here once images or videos tagged with them are downloaded, or when you save one with “Add username” in the pick tool.",
                 com.google.android.material.R.style.TextAppearance_Material3_BodyMedium))
             return
         }
-        list.addView(line("${users.size} user${if (users.size == 1) "" else "s"} with downloads",
+        list.addView(line("${users.size} user${if (users.size == 1) "" else "s"}",
             com.google.android.material.R.style.TextAppearance_Material3_LabelLarge))
         val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        val projects = ProjectStore.all(this).associateBy { it.id }
         users.forEach { u ->
             list.addView(line(u.name, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium, top = 12))
-            val detail = if (u.images < 0) "Downloaded before counts were kept"
-                else listOfNotNull(
+            val detail = when {
+                u.images < 0 -> "Downloaded before counts were kept"
+                !u.hasFiles -> "No downloads yet" + (u.lastAt.takeIf { it > 0 }?.let { " · added ${fmt.format(java.util.Date(it))}" } ?: "")
+                else -> listOfNotNull(
                     "${u.images} image${if (u.images == 1) "" else "s"}",
                     "${u.videos} video${if (u.videos == 1) "" else "s"}",
                     u.lastAt.takeIf { it > 0 }?.let { "last ${fmt.format(java.util.Date(it))}" },
                 ).joinToString(" · ")
+            }
             list.addView(line(detail, com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
+            val home = UserLinks.home(this, project.id, u.name)
+            if (home != null) {
+                val others = UserLinks.connected(this, project.id, u.name).joinToString(", ") { (pid, n) ->
+                    if (pid == project.id) n else "$n (${projects[pid]?.name ?: "deleted project"})"
+                }
+                val homeLabel = if (home.projectId == project.id) home.name else "${home.name} in ${projects[home.projectId]?.name ?: "a deleted project"}"
+                list.addView(line("Connected to $others · saves as $homeLabel",
+                    com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
+            }
+            val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            fun button(text: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                this.text = text
+                setOnClickListener { onClick() }
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (8 * dp).toInt() }
+            }
+            row.addView(button("Connect") { connectUser(u) })
+            if (home != null) row.addView(button("Disconnect") {
+                UserLinks.unlink(this, project.id, u.name)
+                showUsers()
+            })
+            row.addView(button("Delete") { deleteUser(u) })
+            list.addView(row)
+        }
+    }
+
+    private fun deleteUser(u: DownloadCounter.User) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Delete ${u.name}?")
+            .setMessage("Removes ${u.name} from this project's list and any connections. Files already downloaded are not deleted.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                DownloadCounter.deleteUser(this, project.id, u.name)
+                showUsers()
+            }
+            .show()
+    }
+
+    /** Pick a username from any project to connect with [u], so both save to one folder. */
+    private fun connectUser(u: DownloadCounter.User) {
+        data class Choice(val project: Project, val user: DownloadCounter.User)
+        val choices = ProjectStore.all(this).flatMap { p ->
+            DownloadCounter.users(this, p.id, p.defaultFolderName).map { Choice(p, it) }
+        }.filterNot { it.project.id == project.id && it.user.name.equals(u.name, ignoreCase = true) }
+        if (choices.isEmpty()) {
+            Toast.makeText(this, "There are no other usernames to connect with yet", Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = choices.map { "${it.user.name} — ${it.project.name}" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Connect ${u.name} with…")
+            .setItems(labels) { _, i -> connectTo(u, choices[i].project, choices[i].user) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun connectTo(u: DownloadCounter.User, otherProject: Project, other: DownloadCounter.User) {
+        val a = project.id to u.name
+        val b = otherProject.id to other.name
+        // Where each one saves today: its existing connection's folder, or its own.
+        val homeA = UserLinks.home(this, a.first, a.second) ?: UserLinks.Home(a.first, a.second)
+        val homeB = UserLinks.home(this, b.first, b.second) ?: UserLinks.Home(b.first, b.second)
+        if (homeA == homeB) {
+            Toast.makeText(this, "${u.name} and ${other.name} are already connected", Toast.LENGTH_LONG).show()
+            return
+        }
+        val projects = ProjectStore.all(this).associateBy { it.id }
+        fun hasFiles(h: UserLinks.Home): Boolean {
+            val p = projects[h.projectId] ?: return false
+            return DownloadCounter.users(this, p.id, p.defaultFolderName).any { it.name.equals(h.name, ignoreCase = true) && it.hasFiles }
+        }
+        fun label(h: UserLinks.Home) = "${h.name} (${projects[h.projectId]?.name ?: "deleted project"})"
+        fun finish(home: UserLinks.Home) {
+            UserLinks.connect(this, a, b, home)
+            Toast.makeText(this, "Connected. Both now save as ${label(home)}", Toast.LENGTH_LONG).show()
+            showUsers()
+        }
+        val filesA = hasFiles(homeA); val filesB = hasFiles(homeB)
+        when {
+            filesA && !filesB -> finish(homeA)
+            filesB && !filesA -> finish(homeB)
+            else -> {
+                val options = listOf(homeA, homeB)
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(if (filesA) "Both already have folders. Which one should both use?" else "Which name should be used for folders and files?")
+                    .setItems(options.map(::label).toTypedArray()) { _, i -> finish(options[i]) }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
         }
     }
 
