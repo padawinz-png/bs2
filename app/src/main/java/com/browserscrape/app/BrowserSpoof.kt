@@ -19,8 +19,30 @@ object BrowserSpoof {
     const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$CHROME_MAJOR.0.0.0 Mobile Safari/537.36"
 
-    fun apply(webView: WebView) {
-        webView.settings.userAgentString = USER_AGENT
+    /** Chrome on Windows, for projects shown as the desktop site. */
+    const val DESKTOP_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$CHROME_MAJOR.0.0.0 Safari/537.36"
+
+    /**
+     * Sets how the in-app browser identifies itself: desktop Chrome when [desktop], otherwise Chrome
+     * for Android when [spoof], otherwise the WebView's own user agent. Returns true if it changed.
+     */
+    fun configure(webView: WebView, spoof: Boolean, desktop: Boolean): Boolean {
+        val before = webView.settings.userAgentString
+        when {
+            desktop -> apply(webView, DESKTOP_USER_AGENT, "Windows", mobile = false)
+            spoof -> apply(webView)
+            else -> webView.settings.userAgentString = null // back to the default
+        }
+        webView.settings.builtInZoomControls = true
+        webView.settings.displayZoomControls = false
+        return webView.settings.userAgentString != before
+    }
+
+    fun apply(webView: WebView) = apply(webView, USER_AGENT, "Android", mobile = true)
+
+    private fun apply(webView: WebView, userAgent: String, platform: String, mobile: Boolean) {
+        webView.settings.userAgentString = userAgent
         if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
             val brands = listOf(
                 UserAgentMetadata.BrandVersion.Builder().setBrand("Google Chrome").setMajorVersion(CHROME_MAJOR).setFullVersion(CHROME_FULL).build(),
@@ -30,8 +52,8 @@ object BrowserSpoof {
             val metadata = UserAgentMetadata.Builder()
                 .setBrandVersionList(brands)
                 .setFullVersion(CHROME_FULL)
-                .setPlatform("Android")
-                .setMobile(true)
+                .setPlatform(platform)
+                .setMobile(mobile)
                 .build()
             runCatching { WebSettingsCompat.setUserAgentMetadata(webView.settings, metadata) }
         }

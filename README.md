@@ -41,6 +41,14 @@ In a project whose base URL is instagram.com, the **Video** tab is replaced by t
 
 Build with `./gradlew assembleFullDebug` or `./gradlew assembleLiteDebug`.
 
+## TikTok video tab
+
+In a project whose base URL is tiktok.com, the **Video** tab is replaced by a TikTok video list. It works like the X and Instagram video tabs: the app reads the post data TikTok loads (and the data built into the page), which lists each video's real .mp4 files. Scroll the feed until the videos you want are showing, open a video, or open a profile's grid, then press **Load**: videos on screen (and videos whose thumbnails are on screen) are added, ads are skipped. Quality, Sort, select, download selected, remove selected and Clear work as in the other video tabs. Files are named `user_videoid_1_720p.mp4`.
+
+TikTok projects open the **desktop site** (TikTok's phone site keeps sending videos to its app). Pinch to zoom. Any project can switch **Desktop site** on or off in the project editor.
+
+Links that try to open a site's app (TikTok's `intent://`, `snssdk…://` or `tiktok://` links, which showed `net::ERR_UNKNOWN_URL_SCHEME`) are skipped so the page stays open, or replaced with the web address the link offers instead.
+
 ## Projects
 
 The project editor has two tabs: **Settings** (everything below) and **Users**, a list of every username that has had images or videos downloaded in the project (or was saved with **Add username** in the pick tool), with when the last one was saved (most recent first). Download counts are kept for numbering files but aren't shown. Each user has:

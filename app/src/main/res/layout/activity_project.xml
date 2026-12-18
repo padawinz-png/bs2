@@ -150,6 +150,19 @@
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/desktop_site"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Desktop site" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Shows the site as on a computer. On by default for TikTok, whose phone site sends videos to its app."
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/load_both"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

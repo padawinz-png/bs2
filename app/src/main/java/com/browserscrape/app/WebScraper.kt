@@ -59,6 +59,24 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
                 handler.postDelayed(extractRunnable, SETTLE_MS)
             }
 
+            /**
+             * Sites like TikTok send taps to their app (intent:// or tiktok:// / snssdk… links), which a
+             * WebView can't open and shows as ERR_UNKNOWN_URL_SCHEME. Those are dropped so the page stays,
+             * or replaced by the web address the link offers as a fallback.
+             */
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url
+                val scheme = url.scheme?.lowercase().orEmpty()
+                if (scheme in WEB_SCHEMES) return false
+                val fallback = if (scheme == "intent") runCatching {
+                    android.content.Intent.parseUri(url.toString(), android.content.Intent.URI_INTENT_SCHEME)
+                        .getStringExtra("browser_fallback_url")
+                }.getOrNull()?.takeIf { it.startsWith("http://") || it.startsWith("https://") } else null
+                if (fallback != null && request.isForMainFrame) view.loadUrl(fallback)
+                else if (request.hasGesture()) onProgress("Skipped a link to an app ($scheme:) and stayed on the page")
+                return true
+            }
+
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame && callback != null) {
                     finish(Result.failure(Exception("Could not load page: ${error.description}")))
@@ -132,6 +150,7 @@ class WebScraper(private val webView: WebView, private val onProgress: (String) 
     }
 
     companion object {
+        private val WEB_SCHEMES = setOf("http", "https", "about", "data", "blob", "javascript")
         private const val SETTLE_MS = 1500L
         private const val TIMEOUT_MS = 30_000L
     }

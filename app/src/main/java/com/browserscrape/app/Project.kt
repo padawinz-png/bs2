@@ -24,6 +24,8 @@ data class Project(
     val videoNameFilters: List<String> = emptyList(),
     /** Every Load fills both the Images and the Video list, whichever tab is open. */
     val loadImagesAndVideos: Boolean = false,
+    /** Show sites as on a computer (desktop user agent). null = automatic: on for TikTok, which pushes phones to its app. */
+    val desktopSite: Boolean? = null,
     /** Class names saved with the pick tool's "Folder name" button, e.g. "post-title text-lg". */
     val folderNameClasses: List<String> = emptyList(),
     /** Which of those sets the folder name automatically on each load, or null for none. */
@@ -46,6 +48,7 @@ data class Project(
         .put("filterWords", JSONArray(filterWords))
         .put("videoNameFilters", JSONArray(videoNameFilters))
         .put("loadImagesAndVideos", loadImagesAndVideos)
+        .put("desktopSite", desktopSite ?: JSONObject.NULL)
         .put("folderNameClasses", JSONArray(folderNameClasses))
         .put("folderNameClass", activeFolderClasses.firstOrNull() ?: JSONObject.NULL)
         .put("activeFolderClasses", JSONArray(activeFolderClasses))
@@ -66,6 +69,11 @@ data class Project(
         get() = isInstagramUrl(baseUrl)
 
     /** True when the project's site is X (x.com or twitter.com): its Video tab is the X video list. */
+    val useDesktopSite: Boolean get() = desktopSite ?: isTikTok
+
+    val isTikTok: Boolean
+        get() = hostOf(baseUrl).let { h -> h == "tiktok.com" || h.endsWith(".tiktok.com") }
+
     val isX: Boolean
         get() = hostOf(baseUrl).let { h -> listOf("x.com", "twitter.com").any { h == it || h.endsWith(".$it") } }
 
@@ -108,6 +116,7 @@ data class Project(
                 ?: listOfNotNull(o.optString("folderNameClass").takeIf { it.isNotEmpty() && it != "null" }),
             filterWords = o.optJSONArray("filterWords")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             loadImagesAndVideos = o.optBoolean("loadImagesAndVideos"),
+            desktopSite = if (o.has("desktopSite") && !o.isNull("desktopSite")) o.optBoolean("desktopSite") else null,
             videoNameFilters = o.optJSONArray("videoNameFilters")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             minBytes = o.optLong("minBytes"),
             minPixels = o.optLong("minPixels"),

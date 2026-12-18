@@ -135,7 +135,7 @@ class MainActivity : AppCompatActivity() {
         h6Row = findViewById(R.id.h6_row)
         imageList = findViewById(R.id.image_list)
 
-        if (AppSettings.spoofChrome(this)) BrowserSpoof.apply(webView)
+        BrowserSpoof.configure(webView, AppSettings.spoofChrome(this), ProjectStore.active(this).useDesktopSite)
         scraper = WebScraper(webView) { msg -> status.text = msg }
         installSocialVideoFinders()
         h6 = H6Collector(this)
@@ -325,6 +325,9 @@ class MainActivity : AppCompatActivity() {
             iconTint = null
         }
         applyProjectMode()
+        // Desktop site (on by default for TikTok): reload the open page if the switch changed.
+        if (BrowserSpoof.configure(webView, AppSettings.spoofChrome(this), project.useDesktopSite) &&
+            project.id == previousId && !webView.url.isNullOrBlank()) webView.reload()
         imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
         scraper.blockedAreas = project.blockedAreas.map { it.selector }
         scraper.filterWords = project.filterWords
@@ -340,6 +343,7 @@ class MainActivity : AppCompatActivity() {
             videoAdapter.clear()
             xVideos.clear()
             igVideos.clear()
+            ttVideos.clear()
             openProjectSite()
         }
     }
@@ -631,6 +635,10 @@ class MainActivity : AppCompatActivity() {
             VideoTab(findViewById(R.id.ig_video_panel), "Instagram video",
                 "Open instagram.com (log in if needed), scroll until the posts or reels you want are on screen, then press Load. Only videos showing on the page are added (ads are skipped), each with its real .mp4 file. Pick the quality with the Quality button."),
             "Instagram", "igvideos", "No Instagram videos on screen. Scroll until a video is showing (or open the post), then Load.")
+        ttVideos = SocialVideos(
+            VideoTab(findViewById(R.id.tt_video_panel), "TikTok video",
+                "Open tiktok.com (log in if needed), scroll until the videos you want are on screen (or open a profile's grid), then press Load. Only videos showing on the page are added (ads are skipped), each with its real .mp4 file. Pick the quality with the Quality button."),
+            "TikTok", "ttvideos", "No TikTok videos on screen. Scroll until a video is showing (or open it), then Load.")
     }
 
     /**
@@ -642,6 +650,7 @@ class MainActivity : AppCompatActivity() {
         val finders = listOf(
             "xvideo.js" to listOf("x.com", "twitter.com"),
             "igvideo.js" to listOf("instagram.com"),
+            "ttvideo.js" to listOf("tiktok.com"),
         )
         val canAddEarly = androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)
         finders.forEach { (file, hosts) ->
@@ -654,6 +663,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var xVideos: SocialVideos
     private lateinit var igVideos: SocialVideos
+    private lateinit var ttVideos: SocialVideos
 
     /** An X or Instagram video tab: the videos seen so far (by id) and the chosen quality. */
     private inner class SocialVideos(val tab: VideoTab, val site: String, val jsonKey: String, val emptyStatus: String) {
@@ -793,7 +803,7 @@ class MainActivity : AppCompatActivity() {
         val s = ImageAdapter.Sort.entries.firstOrNull { it.name == name } ?: ImageAdapter.Sort.PAGE
         imageAdapter.setSort(s)
         imageSortButton.text = "Sort: ${s.label}"
-        listOf(videoTab, xVideos.tab, igVideos.tab).forEach { it.applySort(name) }
+        listOf(videoTab, xVideos.tab, igVideos.tab, ttVideos.tab).forEach { it.applySort(name) }
     }
 
     /**
@@ -1222,7 +1232,8 @@ class MainActivity : AppCompatActivity() {
         if (autoLoad && autoRunning) autoCheckChanged(r.getOrNull())
         r.onSuccess { json ->
             json.put("realBrowser", BrowserSpoof.realBrowser(webView))
-            if (AppSettings.spoofChrome(this)) json.put("spoofBrowser", BrowserSpoof.NAME)
+            if (project.useDesktopSite) json.put("spoofBrowser", "Google Chrome ${BrowserSpoof.CHROME_FULL} (Windows, desktop site)")
+            else if (AppSettings.spoofChrome(this)) json.put("spoofBrowser", BrowserSpoof.NAME)
             // The project's folder class found a name on this page: use it for images loaded now.
             json.optString("folderName").takeIf { it.isNotBlank() && it != "null" }?.let { currentFolderName = it }
             imageAdapter.currentFolder = currentFolderName
@@ -1251,6 +1262,7 @@ class MainActivity : AppCompatActivity() {
             val social = when (effective) {
                 ScrapeResult.Tab.X_VIDEO -> xVideos
                 ScrapeResult.Tab.IG_VIDEO -> igVideos
+                ScrapeResult.Tab.TT_VIDEO -> ttVideos
                 else -> null
             }
             if (merging && social != null) {
@@ -1289,6 +1301,7 @@ class MainActivity : AppCompatActivity() {
         when {
             project.isX -> xVideos.load(res)
             project.isInstagram -> igVideos.load(res)
+            project.isTikTok -> ttVideos.load(res)
             else -> {
                 videoAdapter.referer = res.url
                 val added = videoAdapter.merge(res.videoList())
@@ -1473,6 +1486,7 @@ class MainActivity : AppCompatActivity() {
         videoAdapter.currentFolder = name
         xVideos.tab.adapter.currentFolder = name
         igVideos.tab.adapter.currentFolder = name
+        ttVideos.tab.adapter.currentFolder = name
         result?.json?.put("folderName", name ?: JSONObject.NULL)
         if (currentTab() == ScrapeResult.Tab.SUMMARY) render()
     }
@@ -1487,6 +1501,7 @@ class MainActivity : AppCompatActivity() {
             t != ScrapeResult.Tab.VIDEO -> t
             project.isX -> ScrapeResult.Tab.X_VIDEO
             project.isInstagram -> ScrapeResult.Tab.IG_VIDEO
+            project.isTikTok -> ScrapeResult.Tab.TT_VIDEO
             else -> t
         }
     }
@@ -1503,11 +1518,12 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         val tab = effectiveTab() ?: ScrapeResult.Tab.SUMMARY
         val showImages = tab == ScrapeResult.Tab.IMAGES && (result != null || imageAdapter.itemCount > 0)
-        val showVideos = tab == ScrapeResult.Tab.VIDEO || tab == ScrapeResult.Tab.X_VIDEO || tab == ScrapeResult.Tab.IG_VIDEO
+        val showVideos = tab == ScrapeResult.Tab.VIDEO || tab == ScrapeResult.Tab.X_VIDEO || tab == ScrapeResult.Tab.IG_VIDEO || tab == ScrapeResult.Tab.TT_VIDEO
         imagePanel.visibility = if (showImages) View.VISIBLE else View.GONE
         videoTab.panel.visibility = if (tab == ScrapeResult.Tab.VIDEO) View.VISIBLE else View.GONE
         xVideos.tab.panel.visibility = if (tab == ScrapeResult.Tab.X_VIDEO) View.VISIBLE else View.GONE
         igVideos.tab.panel.visibility = if (tab == ScrapeResult.Tab.IG_VIDEO) View.VISIBLE else View.GONE
+        ttVideos.tab.panel.visibility = if (tab == ScrapeResult.Tab.TT_VIDEO) View.VISIBLE else View.GONE
         textScroll.visibility = if (showImages || showVideos) View.GONE else View.VISIBLE
         if (showVideos) return
         if (tab == ScrapeResult.Tab.H6_LIST) {
@@ -1547,6 +1563,7 @@ class MainActivity : AppCompatActivity() {
         videoAdapter.shutdown()
         xVideos.tab.adapter.shutdown()
         igVideos.tab.adapter.shutdown()
+        ttVideos.tab.adapter.shutdown()
         downloader.shutdown()
         renamer.shutdown()
         super.onDestroy()

@@ -17,13 +17,13 @@ class ScrapeResult(val json: JSONObject) {
     enum class Tab(val label: String) {
         // X_VIDEO and IG_VIDEO are never tabs of their own: the Video tab becomes one of them in
         // X and Instagram projects.
-        SUMMARY("Summary"), IMAGES("Images"), VIDEO("Video"), X_VIDEO("X video"), IG_VIDEO("Instagram"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
+        SUMMARY("Summary"), IMAGES("Images"), VIDEO("Video"), X_VIDEO("X video"), IG_VIDEO("Instagram"), TT_VIDEO("TikTok"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
         LINKS("Links"), HEADINGS("Headings"), TABLES("Tables"), JSON("JSON")
     }
 
     fun format(tab: Tab): String = when (tab) {
         Tab.SUMMARY -> summary()
-        Tab.VIDEO, Tab.X_VIDEO, Tab.IG_VIDEO -> "" // shown by MainActivity as a list
+        Tab.VIDEO, Tab.X_VIDEO, Tab.IG_VIDEO, Tab.TT_VIDEO -> "" // shown by MainActivity as a list
         Tab.H6_LIST -> "" // shown by MainActivity from H6Collector
         Tab.SELECTED -> selectedText()
         Tab.TEXT -> json.optString("text").ifBlank { "(no text)" } +
