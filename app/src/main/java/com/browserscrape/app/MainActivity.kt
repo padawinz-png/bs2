@@ -266,7 +266,7 @@ class MainActivity : AppCompatActivity() {
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
             })
             texts.addView(TextView(this).apply {
-                text = members.joinToString(", ") { "${it.user.name} · ${it.project.name}" }
+                text = members.map { it.project.name }.distinct().joinToString(", ")
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
             })
             header.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -285,7 +285,7 @@ class MainActivity : AppCompatActivity() {
             links.forEach { m ->
                 val url = m.user.page!!
                 body.addView(TextView(this).apply {
-                    text = "↗  ${m.user.name} · ${m.project.name}\n$url"
+                    text = "↗  ${m.project.name}\n$url"
                     setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
                     setTextColor(com.google.android.material.color.MaterialColors.getColor(webView, com.google.android.material.R.attr.colorPrimary))
                     maxLines = 3
@@ -326,7 +326,7 @@ class MainActivity : AppCompatActivity() {
         val linked = DownloadCounter.users(this, project.id, project.defaultFolderName).filter { it.page != null }.sortedBy { it.name.lowercase() }
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, -1, 0, "Link this page to a username…").isEnabled = !webView.url.isNullOrBlank()
-        linked.forEachIndexed { i, u -> popup.menu.add(1, i, i + 1, "↗  ${u.name}") }
+        linked.forEachIndexed { i, u -> popup.menu.add(1, i, i + 1, "↗  ${UserLinks.displayName(this, project.id, u.name)}") }
         if (linked.isEmpty()) popup.menu.add(1, -2, 1, "No linked pages yet").isEnabled = false
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -343,17 +343,17 @@ class MainActivity : AppCompatActivity() {
      * then downloaded into that user's folder and named after it.
      */
     private fun chooseUsername(kind: String, count: Int, onChosen: (String) -> Unit) {
-        val users = DownloadCounter.users(this, project.id, project.defaultFolderName).sortedBy { it.name.lowercase() }
-        val labels = (listOf("+  New username…") + users.map { it.name }).toTypedArray()
+        val users = shownUsers()
+        val labels = (listOf("+  New username…") + users.map { it.first }).toTypedArray()
         val what = "$count $kind${if (count == 1) "" else "s"}"
         fun done(name: String) {
             onChosen(name)
-            Toast.makeText(this, "$what will be saved as $name", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "$what will be saved as ${UserLinks.displayName(this, project.id, name)}", Toast.LENGTH_SHORT).show()
         }
         MaterialAlertDialogBuilder(this)
             .setTitle("Username for $what")
             .setItems(labels) { _, which ->
-                if (which > 0) { done(users[which - 1].name); return@setItems }
+                if (which > 0) { done(users[which - 1].second.name); return@setItems }
                 val input = android.widget.EditText(this).apply { hint = "Username"; setSingleLine() }
                 val pad = (20 * resources.displayMetrics.density).toInt()
                 val box = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
@@ -371,18 +371,25 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /** The project's users as (shown name, user), connected ones once under their group's name. */
+    private fun shownUsers(): List<Pair<String, DownloadCounter.User>> =
+        DownloadCounter.users(this, project.id, project.defaultFolderName)
+            .map { UserLinks.displayName(this, project.id, it.name) to it }
+            .distinctBy { it.first.lowercase() }
+            .sortedBy { it.first.lowercase() }
+
     private fun linkPageToUser() {
         val url = webView.url?.takeIf { it.isNotBlank() } ?: return
-        val users = DownloadCounter.users(this, project.id, project.defaultFolderName).sortedBy { it.name.lowercase() }
-        val labels = (listOf("+  New username…") + users.map { if (it.page != null) "${it.name}  🔗" else it.name }).toTypedArray()
+        val users = shownUsers()
+        val labels = (listOf("+  New username…") + users.map { (shown, u) -> if (u.page != null) "$shown  🔗" else shown }).toTypedArray()
         fun link(name: String) {
             DownloadCounter.setPage(this, project.id, name, url)
-            Toast.makeText(this, "Linked this page to $name. Open it from the link icon.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Linked this page to ${UserLinks.displayName(this, project.id, name)}. Open it from the link icon.", Toast.LENGTH_LONG).show()
         }
         MaterialAlertDialogBuilder(this)
             .setTitle("Link this page to…")
             .setItems(labels) { _, which ->
-                if (which > 0) { link(users[which - 1].name); return@setItems }
+                if (which > 0) { link(users[which - 1].second.name); return@setItems }
                 val input = android.widget.EditText(this).apply {
                     hint = "Username"
                     setSingleLine()
@@ -454,6 +461,10 @@ class MainActivity : AppCompatActivity() {
             iconTint = null
         }
         applyProjectMode()
+        val shown: (String) -> String = { UserLinks.displayName(this, project.id, it) }
+        listOf(videoAdapter, xVideos.tab.adapter, igVideos.tab.adapter, ttVideos.tab.adapter).forEach { it.displayName = shown; it.notifyDataSetChanged() }
+        imageAdapter.displayName = shown
+        imageAdapter.notifyDataSetChanged()
         // Desktop site (on by default for TikTok): reload the open page if the switch changed.
         if (BrowserSpoof.configure(webView, AppSettings.spoofChrome(this), project.useDesktopSite) &&
             project.id == previousId && !webView.url.isNullOrBlank()) webView.reload()

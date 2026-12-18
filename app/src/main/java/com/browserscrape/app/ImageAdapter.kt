@@ -66,6 +66,9 @@ class ImageAdapter(
 
     fun folderOf(src: String): String? = folderBySrc[src]
 
+    /** How a username is shown (connected users show their group's name). */
+    var displayName: (String) -> String = { it }
+
     /** Gives one image a username/folder of its own (e.g. the owner of an Instagram post), unless it has one. */
     fun tagFolder(src: String, name: String) { folderBySrc.putIfAbsent(src, name) }
 
@@ -273,7 +276,7 @@ class ImageAdapter(
             else -> "Resolution unknown"
         }
         val folder = folderBySrc[img.src]
-        h.folder.text = folder?.let { "▸ $it" }.orEmpty()
+        h.folder.text = folder?.let { "▸ ${displayName(it)}" }.orEmpty()
         h.folder.visibility = if (folder != null) View.VISIBLE else View.GONE
         h.details.text = when {
             info == null -> ""

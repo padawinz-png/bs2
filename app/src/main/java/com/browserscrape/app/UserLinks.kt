@@ -20,6 +20,12 @@ object UserLinks {
         runCatching { JSONObject(it).let { o -> Home(o.getString("project"), o.getString("name")) } }.getOrNull()
     }
 
+    /**
+     * The name shown in the app: connected usernames all show as their group's name (the one their
+     * files are saved as); each project keeps its own username behind it.
+     */
+    fun displayName(c: Context, projectId: String, name: String): String = home(c, projectId, name)?.name ?: name
+
     /** Where this user's files go, or null when it isn't connected. */
     fun home(c: Context, projectId: String, name: String): Home? = parse(prefs(c).getString(key(projectId, name), null))
 

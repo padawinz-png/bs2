@@ -134,6 +134,9 @@ class VideoAdapter(
     /** Folder for a video, looked up by its address (as the downloader asks). */
     fun folderOf(src: String): String? = folderBySrc[all.firstOrNull { it.src == src }?.key ?: src]
 
+    /** How a username is shown (connected users show their group's name). */
+    var displayName: (String) -> String = { it }
+
     /** Gives these videos [name] as their username/folder, replacing what they had. */
     fun setFolder(list: List<Video>, name: String) {
         list.forEach { folderBySrc[it.key] = name }
@@ -204,7 +207,7 @@ class VideoAdapter(
             info?.bytes?.takeIf { it > 0 }?.let(::formatBytes),
             (info?.durationMs?.takeIf { it > 0 } ?: v.durationMs.takeIf { it > 0 })?.let(::formatDuration),
             v.label ?: uri.host,
-            folderBySrc[v.key]?.let { "▸ $it" },
+            folderBySrc[v.key]?.let { "▸ ${displayName(it)}" },
         ).joinToString(" · ")
         h.select.setOnCheckedChangeListener(null)
         h.select.isChecked = v.key in selectedSrcs

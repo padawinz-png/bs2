@@ -162,7 +162,7 @@ class ProjectActivity : AppCompatActivity() {
         val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
         val projects = ProjectStore.all(this).associateBy { it.id }
         users.forEach { u ->
-            list.addView(line(u.name, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium, top = 12))
+            list.addView(line(UserLinks.displayName(this, project.id, u.name), com.google.android.material.R.style.TextAppearance_Material3_TitleMedium, top = 12))
             // Download counts are kept for numbering files but not shown here; only when it was last used.
             u.lastAt.takeIf { it > 0 }?.let {
                 list.addView(line("${if (u.hasFiles) "Last download" else "Added"} ${fmt.format(java.util.Date(it))}",
@@ -170,11 +170,9 @@ class ProjectActivity : AppCompatActivity() {
             }
             val home = UserLinks.home(this, project.id, u.name)
             if (home != null) {
-                val others = UserLinks.connected(this, project.id, u.name).joinToString(", ") { (pid, n) ->
-                    if (pid == project.id) n else "$n (${projects[pid]?.name ?: "deleted project"})"
-                }
-                val homeLabel = if (home.projectId == project.id) home.name else "${home.name} in ${projects[home.projectId]?.name ?: "a deleted project"}"
-                list.addView(line("Connected to $others · saves as $homeLabel",
+                // The other projects' own usernames stay hidden: only where they are.
+                val others = UserLinks.connected(this, project.id, u.name).map { (pid, _) -> projects[pid]?.name ?: "deleted project" }.distinct()
+                list.addView(line("Connected with ${others.joinToString(", ")}",
                     com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
             }
             u.page?.let { list.addView(line("Linked page: $it", com.google.android.material.R.style.TextAppearance_Material3_BodySmall)) }
@@ -217,25 +215,28 @@ class ProjectActivity : AppCompatActivity() {
      * under its own name, the main screen then moves them to Users/<new name> and renames them.
      */
     private fun renameUser(u: DownloadCounter.User) {
-        val input = android.widget.EditText(this).apply { setSingleLine(); setText(u.name); selectAll() }
+        // A connected user's shown name is its group's name, which belongs to one of the usernames (the home).
+        val home = UserLinks.home(this, project.id, u.name)
+        val targetProject = home?.let { ProjectStore.get(this, it.projectId) } ?: project
+        val target = home?.let { h -> DownloadCounter.users(this, h.projectId, targetProject.defaultFolderName).firstOrNull { it.name.equals(h.name, ignoreCase = true) } }
+            ?: if (home != null) DownloadCounter.User(home.name, 0, 0, 0) else u
+        val input = android.widget.EditText(this).apply { setSingleLine(); setText(target.name); selectAll() }
         val pad = (20 * resources.displayMetrics.density).toInt()
         val box = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
         MaterialAlertDialogBuilder(this)
-            .setTitle("Rename ${u.name}")
-            .setMessage("Files saved under this name are moved to ${project.rootDescription}/${Project.USERS_FOLDER}/<new name> and renamed to match.")
+            .setTitle("Rename ${target.name}")
+            .setMessage((if (home != null) "This is the shared name of its connected users. " else "") +
+                "Files saved under this name are moved to ${targetProject.rootDescription}/${Project.USERS_FOLDER}/<new name> and renamed to match.")
             .setView(box)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Rename") { _, _ ->
                 val new = Project.safeFolder(input.text.toString().replace(Regex("\\s+"), " ").trim().take(100)).trim()
-                if (new.isBlank() || new == u.name) return@setPositiveButton
-                val homeBefore = UserLinks.home(this, project.id, u.name)
-                // Its files are under its own name unless it saves into another connected user's folder.
-                val ownFiles = homeBefore == null || (homeBefore.projectId == project.id && homeBefore.name.equals(u.name, ignoreCase = true))
-                DownloadCounter.renameUser(this, project.id, u.name, new)
-                UserLinks.rename(this, project.id, u.name, new)
-                if (ownFiles && (u.hasFiles || u.images < 0)) {
+                if (new.isBlank() || new == target.name) return@setPositiveButton
+                DownloadCounter.renameUser(this, targetProject.id, target.name, new)
+                UserLinks.rename(this, targetProject.id, target.name, new)
+                if (target.hasFiles || target.images < 0) {
                     save()
-                    FolderRenamer.pending = FolderRenamer.Job(listOf(FolderRenamer.Source(project.id, u.name)), UserLinks.Home(project.id, new))
+                    FolderRenamer.pending = FolderRenamer.Job(listOf(FolderRenamer.Source(targetProject.id, target.name)), UserLinks.Home(targetProject.id, new))
                     Toast.makeText(this, "Renamed to $new. Moving its files…", Toast.LENGTH_SHORT).show()
                     finish()
                 } else showUsers()
@@ -245,8 +246,8 @@ class ProjectActivity : AppCompatActivity() {
 
     private fun deleteUser(u: DownloadCounter.User) {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Delete ${u.name}?")
-            .setMessage("Removes ${u.name} from this project's list and any connections. Files already downloaded are not deleted.")
+            .setTitle("Delete ${UserLinks.displayName(this, project.id, u.name)}?")
+            .setMessage("Removes this username from this project's list and any connections. Files already downloaded are not deleted.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 DownloadCounter.deleteUser(this, project.id, u.name)
@@ -269,9 +270,9 @@ class ProjectActivity : AppCompatActivity() {
         fun inGroup(c: Choice) = (c.project.id + "|" + c.user.name.lowercase()) in group
         // Already connected ones first, marked; picking anyone else adds them to this group.
         val sorted = choices.sortedByDescending { inGroup(it) }
-        val labels = sorted.map { "${if (inGroup(it)) "✓ " else ""}${it.user.name} — ${it.project.name}${if (inGroup(it)) " (connected)" else ""}" }.toTypedArray()
+        val labels = sorted.map { "${if (inGroup(it)) "✓ " else ""}${UserLinks.displayName(this, it.project.id, it.user.name)} — ${it.project.name}${if (inGroup(it)) " (connected)" else ""}" }.toTypedArray()
         MaterialAlertDialogBuilder(this)
-            .setTitle(if (group.size > 1) "Add to ${u.name}'s connections" else "Connect ${u.name} with…")
+            .setTitle(if (group.size > 1) "Add to ${UserLinks.displayName(this, project.id, u.name)}'s connections" else "Connect ${u.name} with…")
             .setItems(labels) { _, i ->
                 if (inGroup(sorted[i])) Toast.makeText(this, "${sorted[i].user.name} is already connected", Toast.LENGTH_SHORT).show()
                 else connectTo(u, sorted[i].project, sorted[i].user)
