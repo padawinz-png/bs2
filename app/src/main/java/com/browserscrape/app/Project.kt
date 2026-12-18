@@ -83,7 +83,6 @@ data class Project(
         fun safeFolder(name: String): String =
             name.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").replace(Regex("\\s+"), " ").trim().take(80).trim('.', ' ')
 
-        /** Splits "sidebar, ad*\nfooter" into words. */
         /** File name of a video address, without the query, e.g. "clip_720p.mp4". */
         fun fileNameOf(url: String): String =
             url.substringBefore('#').substringBefore('?').trimEnd('/').substringAfterLast('/')
@@ -96,6 +95,7 @@ data class Project(
             return Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(fileName)
         }
 
+        /** Splits "sidebar, ad*\nfooter" into words. */
         fun parseWords(text: String): List<String> =
             text.split(',', '\n', ';').map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotEmpty() }.distinct()
 

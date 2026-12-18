@@ -29,7 +29,22 @@ class VideoAdapter(
     private val onChanged: () -> Unit,
 ) : RecyclerView.Adapter<VideoAdapter.Holder>() {
 
-    data class Video(val src: String, val poster: String, val pageWidth: Int = 0, val pageHeight: Int = 0)
+    /**
+     * [key] identifies the video across quality changes (X videos); selection and folder follow it.
+     * [name] is the file name to show and save as; [label] is an extra line such as "@user".
+     */
+    data class Video(
+        val src: String,
+        val poster: String,
+        val pageWidth: Int = 0,
+        val pageHeight: Int = 0,
+        val key: String = src,
+        val name: String? = null,
+        val label: String? = null,
+        val durationMs: Long = 0,
+    ) {
+        val displayName: String get() = name ?: Project.fileNameOf(src).ifEmpty { src }
+    }
 
     enum class Sort(val label: String) {
         PAGE("Page order"),
@@ -62,7 +77,7 @@ class VideoAdapter(
                     else -> null
                 }
             }
-            Sort.LEN_DESC, Sort.LEN_ASC -> { v -> infos[v.src]?.durationMs?.takeIf { it > 0 } }
+            Sort.LEN_DESC, Sort.LEN_ASC -> { v -> infos[v.src]?.durationMs?.takeIf { it > 0 } ?: v.durationMs.takeIf { it > 0 } }
         }
         val descending = sort in setOf(Sort.SIZE_DESC, Sort.RES_DESC, Sort.LEN_DESC)
         val (known, unknown) = list.partition { key(it) != null }
@@ -108,21 +123,31 @@ class VideoAdapter(
 
     private fun refresh() {
         videos = sorted(all.filter { v -> val n = Project.fileNameOf(v.src); nameFilters.none { Project.videoNameMatches(n, it) } })
-        val shown = videos.mapTo(HashSet()) { it.src }
+        val shown = videos.mapTo(HashSet()) { it.key }
         selectedSrcs.retainAll(shown)
         notifyDataSetChanged()
         onChanged()
     }
-    val selected: List<Video> get() = videos.filter { it.src in selectedSrcs }
-    val allSelected: Boolean get() = videos.isNotEmpty() && videos.all { it.src in selectedSrcs }
+    val selected: List<Video> get() = videos.filter { it.key in selectedSrcs }
+    val allSelected: Boolean get() = videos.isNotEmpty() && videos.all { it.key in selectedSrcs }
 
-    fun folderOf(src: String): String? = folderBySrc[src]
+    /** Folder for a video, looked up by its address (as the downloader asks). */
+    fun folderOf(src: String): String? = folderBySrc[all.firstOrNull { it.src == src }?.key ?: src]
+
+    /** File name to save a video as, or null to use the address's own name. */
+    fun nameOf(src: String): String? = all.firstOrNull { it.src == src }?.name
+
+    /** Replaces every video (e.g. to switch X quality), keeping order, selection and folders. */
+    fun remap(f: (Video) -> Video) {
+        all = all.map(f)
+        refresh()
+    }
 
     /** Keeps the videos already listed and adds new ones at the end. Returns how many were new. */
     fun merge(list: List<Video>): Int {
-        val known = all.mapTo(HashSet()) { it.src }
-        val added = list.filter { known.add(it.src) }
-        currentFolder?.let { f -> added.forEach { folderBySrc.putIfAbsent(it.src, f) } }
+        val known = all.mapTo(HashSet()) { it.key }
+        val added = list.filter { known.add(it.key) }
+        currentFolder?.let { f -> added.forEach { folderBySrc.putIfAbsent(it.key, f) } }
         all = all + added
         val before = videos.size
         if (sort != Sort.PAGE) added.forEach { measure(it.src) }
@@ -139,13 +164,13 @@ class VideoAdapter(
     }
 
     fun selectAll(on: Boolean) {
-        if (on) videos.forEach { selectedSrcs += it.src } else selectedSrcs.clear()
+        if (on) videos.forEach { selectedSrcs += it.key } else selectedSrcs.clear()
         notifyDataSetChanged()
         onChanged()
     }
 
     fun removeSelected() {
-        all = all.filterNot { it.src in selectedSrcs }
+        all = all.filterNot { it.key in selectedSrcs }
         selectedSrcs.clear()
         refresh()
     }
@@ -161,7 +186,7 @@ class VideoAdapter(
         val v = videos[position]
         val uri = Uri.parse(v.src)
         val info = infos[v.src]
-        h.name.text = Project.fileNameOf(v.src).ifEmpty { v.src }
+        h.name.text = v.displayName
         h.resolution.text = when {
             info != null && info.width > 0 -> "${info.width} × ${info.height}"
             v.pageWidth > 0 -> "${v.pageWidth} × ${v.pageHeight}"
@@ -171,14 +196,14 @@ class VideoAdapter(
         h.detail.text = listOfNotNull(
             "MP4",
             info?.bytes?.takeIf { it > 0 }?.let(::formatBytes),
-            info?.durationMs?.takeIf { it > 0 }?.let(::formatDuration),
-            uri.host,
-            folderBySrc[v.src]?.let { "▸ $it" },
+            (info?.durationMs?.takeIf { it > 0 } ?: v.durationMs.takeIf { it > 0 })?.let(::formatDuration),
+            v.label ?: uri.host,
+            folderBySrc[v.key]?.let { "▸ $it" },
         ).joinToString(" · ")
         h.select.setOnCheckedChangeListener(null)
-        h.select.isChecked = v.src in selectedSrcs
+        h.select.isChecked = v.key in selectedSrcs
         h.select.setOnCheckedChangeListener { _, on ->
-            if (on) selectedSrcs += v.src else selectedSrcs -= v.src
+            if (on) selectedSrcs += v.key else selectedSrcs -= v.key
             onChanged()
         }
         h.itemView.setOnClickListener { onPlay(v) }

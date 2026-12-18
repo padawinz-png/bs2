@@ -29,6 +29,10 @@ Collects `.mp4` videos. Open the **Video** tab and press its own **Load** button
 
 **Video file name filter** (in the project editor): videos whose file name contains any entry are hidden from the Video tab (case ignored, `*` matches anything). Example: with `clip_240p.mp4`, `clip_720p.mp4` and `clip_source.mp4`, add `_240p` and `_720p` to keep only the source file. The header shows how many are filtered; removing a filter brings them back.
 
+## X video tab
+
+For x.com (Twitter) videos, which the Video tab can't see because X plays them as streams. The app quietly reads the post data X loads (it lists the real .mp4 files in several qualities) for every post you scroll past. Open the **X video** tab and press its **Load** button (or the top Load / autoswiper) to list them. It looks and works like the Video tab: thumbnail, resolution, size, length, @user, Sort, select, Download selected/all, Remove selected, Clear. **Quality** picks which file to download: Best, 1080p max, 720p max, 480p max or Smallest. Files are named `user_postid_N_720p.mp4`. GIFs on X are short .mp4 files and show up here too, marked GIF.
+
 ## H6 title list
 
 **Collect H6** scrapes the page as it is now and adds every H6 heading to a running list, in the order they appear on the page. Press it again after scrolling or loading more (via **Show page**), and only titles not already in the list are added at the bottom. The list is kept between app launches. **Export H6** saves it as a CSV file (number, title, page URL, time) wherever you choose; **Clear** empties it.

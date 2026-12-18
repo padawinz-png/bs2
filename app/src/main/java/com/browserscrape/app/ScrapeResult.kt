@@ -15,13 +15,13 @@ class ScrapeResult(val json: JSONObject) {
     private val selected: JSONArray? get() = json.optJSONArray("selected")
 
     enum class Tab(val label: String) {
-        SUMMARY("Summary"), IMAGES("Images"), VIDEO("Video"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
+        SUMMARY("Summary"), IMAGES("Images"), VIDEO("Video"), X_VIDEO("X video"), H6_LIST("H6 list"), SELECTED("Selector"), TEXT("Text"),
         LINKS("Links"), HEADINGS("Headings"), TABLES("Tables"), JSON("JSON")
     }
 
     fun format(tab: Tab): String = when (tab) {
         Tab.SUMMARY -> summary()
-        Tab.VIDEO -> "" // shown by MainActivity as a list
+        Tab.VIDEO, Tab.X_VIDEO -> "" // shown by MainActivity as a list
         Tab.H6_LIST -> "" // shown by MainActivity from H6Collector
         Tab.SELECTED -> selectedText()
         Tab.TEXT -> json.optString("text").ifBlank { "(no text)" } +
@@ -39,6 +39,8 @@ class ScrapeResult(val json: JSONObject) {
         return (0 until arr.length()).map { arr.getJSONObject(it).optString("src") }
             .filter { it.isNotBlank() }.distinct().map { ImageAdapter.Image(it, "", 0, 0) }
     }
+
+    fun xVideoList(): List<XVideo> = XVideo.parse(json.optJSONArray("xvideos"))
 
     fun videoList(): List<VideoAdapter.Video> {
         val arr = json.optJSONArray("videos") ?: return emptyList()

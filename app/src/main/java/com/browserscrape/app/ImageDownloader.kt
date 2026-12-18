@@ -33,13 +33,14 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         folderOf: (String) -> String?,
         onStatus: (String) -> Unit,
         onDone: (Int, Int) -> Unit,
+        nameOf: (String) -> String? = { null },
     ) {
         if (images.isEmpty()) return
         val folderUri = project.downloadFolderUri
         if (folderUri == null) {
             var failed = 0
             images.forEach { img ->
-                runCatching { enqueue(img, project, referer, mimeOf(img.src), folderOf(img.src)) }.onFailure { failed++ }
+                runCatching { enqueue(img, project, referer, mimeOf(img.src), folderOf(img.src), nameOf(img.src)) }.onFailure { failed++ }
             }
             onDone(images.size - failed, failed)
             return
@@ -60,7 +61,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         images.forEach { img ->
             pool.execute {
                 val dir = folderOf(img.src)?.let(Project::safeFolder)?.let { subdirs[it] } ?: tree
-                val ok = runCatching { saveToTree(dir, img, referer, mimeOf(img.src)) }.isSuccess
+                val ok = runCatching { saveToTree(dir, img, referer, mimeOf(img.src), nameOf(img.src)) }.isSuccess
                 if (ok) saved.incrementAndGet() else failed.incrementAndGet()
                 val done = saved.get() + failed.get()
                 main.post {
@@ -71,8 +72,8 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         }
     }
 
-    private fun enqueue(img: ImageAdapter.Image, project: Project, referer: String, mime: String?, folder: String?) {
-        val name = fileName(img.src, mime)
+    private fun enqueue(img: ImageAdapter.Image, project: Project, referer: String, mime: String?, folder: String?, chosenName: String?) {
+        val name = chosenName ?: fileName(img.src, mime)
         val sub = folder?.let(Project::safeFolder)?.takeIf { it.isNotEmpty() }?.let { "$it/" }.orEmpty()
         val req = DownloadManager.Request(Uri.parse(img.src))
             .setTitle(name)
@@ -85,7 +86,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         context.getSystemService(DownloadManager::class.java).enqueue(req)
     }
 
-    private fun saveToTree(tree: DocumentFile, img: ImageAdapter.Image, referer: String, knownMime: String?) {
+    private fun saveToTree(tree: DocumentFile, img: ImageAdapter.Image, referer: String, knownMime: String?, chosenName: String?) {
         val conn = (URL(img.src).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -96,7 +97,7 @@ class ImageDownloader(private val context: Context, private val userAgent: Strin
         try {
             if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
             val mime = conn.contentType?.substringBefore(';')?.trim() ?: knownMime ?: "image/*"
-            val name = fileName(img.src, mime)
+            val name = chosenName ?: fileName(img.src, mime)
             val file = tree.createFile(mime, name.substringBeforeLast('.')) ?: error("could not create file")
             context.contentResolver.openOutputStream(file.uri)!!.use { out -> conn.inputStream.use { it.copyTo(out) } }
         } finally {

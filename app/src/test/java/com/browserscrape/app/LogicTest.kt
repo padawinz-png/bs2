@@ -49,4 +49,19 @@ class LogicTest {
         assertTrue(Project.videoNameMatches("clip_1080p.mp4", "_*0p"))
         assertFalse(Project.videoNameMatches("clip.mp4", "a.b"))
     }
+
+    @Test
+    fun xVideoQuality() {
+        val v = XVideo("7_1", "nasa", "111", 1, "", "", 1280, 720, 15000, false, listOf(
+            XVideo.Variant("a", 256000, 480, 270),
+            XVideo.Variant("b", 2176000, 1280, 720),
+            XVideo.Variant("c", 832000, 640, 360),
+            XVideo.Variant("d", 10368000, 1920, 1080),
+        ))
+        assertEquals("d", v.pick(XVideo.Quality.BEST).url)
+        assertEquals("b", v.pick(XVideo.Quality.P720).url)
+        assertEquals("c", v.pick(XVideo.Quality.P480).url)
+        assertEquals("a", v.pick(XVideo.Quality.SMALLEST).url)
+        assertEquals("nasa_111_1_720p.mp4", v.fileName(v.pick(XVideo.Quality.P720)))
+    }
 }
