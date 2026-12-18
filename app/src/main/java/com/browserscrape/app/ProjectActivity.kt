@@ -23,10 +23,10 @@ class ProjectActivity : AppCompatActivity() {
     private lateinit var name: TextInputEditText
     private lateinit var baseUrl: TextInputEditText
     private lateinit var minKb: TextInputEditText
-    private lateinit var minRes: TextInputEditText
+    private lateinit var minWidth: TextInputEditText
+    private lateinit var minHeight: TextInputEditText
     private lateinit var filterInput: TextInputEditText
     private lateinit var filterChips: com.google.android.material.chip.ChipGroup
-    private lateinit var minResLayout: TextInputLayout
     private lateinit var blockedCount: TextView
     private lateinit var blockedAreasCount: TextView
     private lateinit var folder: TextView
@@ -59,10 +59,10 @@ class ProjectActivity : AppCompatActivity() {
         name = findViewById(R.id.name)
         baseUrl = findViewById(R.id.base_url)
         minKb = findViewById(R.id.min_kb)
-        minRes = findViewById(R.id.min_res)
+        minWidth = findViewById(R.id.min_width)
+        minHeight = findViewById(R.id.min_height)
         filterInput = findViewById(R.id.filter_input)
         filterChips = findViewById(R.id.filter_chips)
-        minResLayout = findViewById(R.id.min_res_layout)
         blockedCount = findViewById(R.id.blocked_count)
         blockedAreasCount = findViewById(R.id.blocked_areas_count)
         folder = findViewById(R.id.folder)
@@ -70,7 +70,8 @@ class ProjectActivity : AppCompatActivity() {
         name.setText(project.name)
         baseUrl.setText(project.baseUrl)
         if (project.minBytes > 0) minKb.setText((project.minBytes / 1024).toString())
-        minRes.setText(project.minResolutionText)
+        if (project.minWidth > 0) minWidth.setText(project.minWidth.toString())
+        if (project.minHeight > 0) minHeight.setText(project.minHeight.toString())
         showFilters()
         showVideoFilters()
         setUpTabs()
@@ -439,15 +440,13 @@ class ProjectActivity : AppCompatActivity() {
     }
 
     private fun save() {
-        val pixels = Project.parsePixels(minRes.text.toString())
-        minResLayout.error = if (pixels == null) "Use a form like 800x600 or a number of pixels" else null
         val url = baseUrl.text.toString().trim().let { if (it.isEmpty() || it.startsWith("http")) it else CurrentPage.normalize(it) ?: it }
         project = project.copy(
             name = name.text.toString().trim().ifEmpty { project.name },
             baseUrl = url,
             minBytes = (minKb.text.toString().trim().toLongOrNull() ?: 0) * 1024,
-            minPixels = pixels ?: project.minPixels,
-            minResolutionText = if (pixels != null) minRes.text.toString().trim() else project.minResolutionText,
+            minWidth = minWidth.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            minHeight = minHeight.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
         )
         ProjectStore.save(this, project)
     }

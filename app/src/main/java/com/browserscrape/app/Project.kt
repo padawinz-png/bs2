@@ -33,9 +33,9 @@ data class Project(
     /** Which saved class sets are used to read the username, in order of priority (several can be on). */
     val activeFolderClasses: List<String> = listOfNotNull(folderNameClass),
     val minBytes: Long = 0,
-    val minPixels: Long = 0,
-    /** What the user typed for the resolution minimum, e.g. "800x600", shown back in the editor. */
-    val minResolutionText: String = "",
+    /** Images narrower or lower than these (in pixels) are hidden; 0 = no minimum. */
+    val minWidth: Int = 0,
+    val minHeight: Int = 0,
     /** A folder picked with the system folder picker (content:// tree URI), or null for Downloads/BrowserScrape/<name>. */
     val downloadFolderUri: String? = null,
     val downloadFolderLabel: String? = null,
@@ -56,8 +56,8 @@ data class Project(
             blockedAreas.forEach { put(JSONObject().put("selector", it.selector).put("label", it.label)) }
         })
         .put("minBytes", minBytes)
-        .put("minPixels", minPixels)
-        .put("minResolutionText", minResolutionText)
+        .put("minWidth", minWidth)
+        .put("minHeight", minHeight)
         .put("downloadFolderUri", downloadFolderUri ?: JSONObject.NULL)
         .put("downloadFolderLabel", downloadFolderLabel ?: JSONObject.NULL)
 
@@ -119,8 +119,8 @@ data class Project(
             desktopSite = if (o.has("desktopSite") && !o.isNull("desktopSite")) o.optBoolean("desktopSite") else null,
             videoNameFilters = o.optJSONArray("videoNameFilters")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             minBytes = o.optLong("minBytes"),
-            minPixels = o.optLong("minPixels"),
-            minResolutionText = o.optString("minResolutionText"),
+            minWidth = if (o.has("minWidth")) o.optInt("minWidth") else legacyMinSize(o).first,
+            minHeight = if (o.has("minHeight")) o.optInt("minHeight") else legacyMinSize(o).second,
             downloadFolderUri = o.optString("downloadFolderUri").takeIf { it.isNotEmpty() && it != "null" },
             downloadFolderLabel = o.optString("downloadFolderLabel").takeIf { it.isNotEmpty() && it != "null" },
         )
@@ -155,6 +155,23 @@ data class Project(
         /** Splits "sidebar, ad*\nfooter" into words. */
         fun parseWords(text: String): List<String> =
             text.split(',', '\n', ';').map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotEmpty() }.distinct()
+
+        /**
+         * Converts the old single resolution minimum (total pixels, typed as "800x600" or "480000")
+         * into a width and height: "800x600" becomes 800 and 600; a plain pixel count becomes a square
+         * of the same area (480000 → 693 × 693).
+         */
+        fun legacyMinSize(o: JSONObject): Pair<Int, Int> {
+            val parts = o.optString("minResolutionText").trim().lowercase().split('x', '×', '*').map { it.trim() }
+            if (parts.size == 2) {
+                val w = parts[0].toIntOrNull(); val h = parts[1].toIntOrNull()
+                if (w != null && h != null) return w to h
+            }
+            val px = o.optLong("minPixels")
+            if (px <= 0) return 0 to 0
+            val side = Math.ceil(Math.sqrt(px.toDouble())).toInt()
+            return side to side
+        }
 
         /** Parses "800x600", "800×600", "800 x 600" or a plain pixel count. Returns null if unreadable, 0 if empty. */
         fun parsePixels(text: String): Long? {

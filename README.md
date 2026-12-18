@@ -62,7 +62,7 @@ The button at the top left picks the active project or creates a new one. A proj
 
 Each project keeps its own settings (edit them with **Edit “name”…** in the project menu):
 - **Blocked images.** Tap **Block** on an image and it stops showing in that project. Unblock images under Manage.
-- **Minimum file size** in KB and **minimum resolution** as total pixels, e.g. `800x600` or `480000`. Images below either minimum are hidden.
+- **Minimum file size** in KB, and **minimum width** and **minimum height** in pixels (two boxes). Images below any of them are hidden. Minimums saved before 0.43.0 as one total were converted: `800x600` became width 800 and height 600; a plain pixel count became a square of the same area (480000 → 693 × 693).
 - **Filter words**: type one and tap **Add** (remove with the ✕ on its chip), e.g. `sidebar, footer, ad*`. Images inside any element whose tag, id, class or name matches a word are not loaded into the Images tab (the page itself is unchanged). A word matches a whole name or a dash/underscore-separated part of one; `*` matches anything. Several names in one entry, separated by spaces (e.g. `object-cover size-full`), match only elements that have all of them.
 - **Download folder.** Pick any folder, or use the default, Downloads/BrowserScrape. Users' files go to `Users/<username>` inside it; files without a username go to Downloads/BrowserScrape/<project name> (or straight into a picked folder).
 

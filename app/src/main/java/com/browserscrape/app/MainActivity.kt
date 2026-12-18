@@ -328,7 +328,7 @@ class MainActivity : AppCompatActivity() {
         // Desktop site (on by default for TikTok): reload the open page if the switch changed.
         if (BrowserSpoof.configure(webView, AppSettings.spoofChrome(this), project.useDesktopSite) &&
             project.id == previousId && !webView.url.isNullOrBlank()) webView.reload()
-        imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minPixels))
+        imageAdapter.setFilter(ImageAdapter.Filter(project.blockedImages, project.minBytes, project.minWidth, project.minHeight))
         scraper.blockedAreas = project.blockedAreas.map { it.selector }
         scraper.filterWords = project.filterWords
         videoAdapter.setNameFilters(project.videoNameFilters)

@@ -82,25 +82,43 @@
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/min_res_layout"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:hint="Minimum resolution, e.g. 800x600 or 480000">
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/min_res"
-                    android:layout_width="match_parent"
+                android:orientation="horizontal">
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:inputType="text"
-                    android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:hint="Min width (px)">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/min_width"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:maxLines="1" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="Min height (px)">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/min_height"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:maxLines="1" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Resolution counts total pixels (width × height), so 800x600 also lets through 1200x400."
+                android:text="Images narrower than the minimum width or lower than the minimum height are hidden. Leave empty for no minimum."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <TextView

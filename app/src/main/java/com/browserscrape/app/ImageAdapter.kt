@@ -33,7 +33,7 @@ class ImageAdapter(
     data class Image(val src: String, val alt: String, val pageWidth: Int, val pageHeight: Int)
 
     /** Which images to hide: the project's blocked list and minimums (0 = no minimum). */
-    data class Filter(val blocked: Set<String> = emptySet(), val minBytes: Long = 0, val minPixels: Long = 0)
+    data class Filter(val blocked: Set<String> = emptySet(), val minBytes: Long = 0, val minWidth: Int = 0, val minHeight: Int = 0)
 
     enum class Sort(val label: String) {
         PAGE("Page order"),
@@ -169,7 +169,7 @@ class ImageAdapter(
 
     val allVisibleSelected: Boolean get() = images.isNotEmpty() && images.all { it.src in selectedSrcs }
 
-    private val needsMeasuring get() = sort != Sort.PAGE || filter.minBytes > 0 || filter.minPixels > 0
+    private val needsMeasuring get() = sort != Sort.PAGE || filter.minBytes > 0 || filter.minWidth > 0 || filter.minHeight > 0
 
     /** Re-applies filter and sort. Measures every image first when sorting or size/resolution minimums need it. */
     private fun refresh() {
@@ -190,7 +190,7 @@ class ImageAdapter(
     private fun passes(img: Image): Boolean {
         if (img.src in filter.blocked) return false
         if (filter.minBytes > 0) bytes(img)?.let { if (it < filter.minBytes) return false }
-        if (filter.minPixels > 0) pixels(img)?.let { if (it < filter.minPixels) return false }
+        if (filter.minWidth > 0 || filter.minHeight > 0) size(img)?.let { (w, h) -> if (w < filter.minWidth || h < filter.minHeight) return false }
         return true
     }
 
@@ -202,6 +202,15 @@ class ImageAdapter(
     }
 
     private fun bytes(img: Image): Long? = infos[img.src]?.bytes?.takeIf { it > 0 }?.toLong()
+
+    private fun size(img: Image): Pair<Int, Int>? {
+        val info = infos[img.src]
+        return when {
+            info != null && info.width > 0 -> info.width to info.height
+            img.pageWidth > 0 -> img.pageWidth to img.pageHeight
+            else -> null
+        }
+    }
 
     private fun pixels(img: Image): Long? {
         val info = infos[img.src]
