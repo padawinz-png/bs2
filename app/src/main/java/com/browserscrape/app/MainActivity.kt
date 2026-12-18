@@ -301,7 +301,13 @@ class MainActivity : AppCompatActivity() {
                     failed == 0 -> "Renamed $saved file$s into $where"
                     else -> "Renamed $saved file$s, $failed couldn't be moved ($where)"
                 }
-                Toast.makeText(this@MainActivity, status.text, Toast.LENGTH_LONG).show()
+                // A dialog when nothing moved, so the folders it looked in can be read.
+                if (saved == 0 && !cancelled) MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle(if (failed == 0) "Nothing to rename" else "Couldn't rename")
+                    .setMessage(status.text)
+                    .setPositiveButton("OK", null)
+                    .show()
+                else Toast.makeText(this@MainActivity, status.text, Toast.LENGTH_LONG).show()
                 runPendingRename()
             }
         })

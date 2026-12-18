@@ -61,19 +61,26 @@ class FolderRenamer(private val context: Context) {
                 data class Work(val kind: String, val from: Loc, val file: Ref, val prefix: String)
                 val work = ArrayList<Work>()
                 val targets = HashMap<String, Loc>()
+                val searched = LinkedHashSet<String>()
                 for (kind in KINDS) {
                     val target = locate(homeProject, listOf(newPrefix, kind), create = false)
                     for (s in job.sources.distinctBy { it.projectId + "|" + Project.safeFolder(it.name).lowercase() }) {
                         val p = projects[s.projectId] ?: continue
                         val prefix = Project.safeFolder(s.name)
                         if (prefix.isBlank()) continue
+                        searched += "${p.folderDescription}/$prefix"
                         val from = locate(p, listOf(prefix, kind), create = false) ?: continue
-                        if (target != null && from.sameAs(target) && prefix == newPrefix) continue // already right
+                        if (target != null && from.sameAs(target) && prefix.equals(newPrefix, ignoreCase = true)) continue // already right
                         from.files().sortedBy { numberOf(it.name, prefix) ?: Int.MAX_VALUE }.forEach { work += Work(kind, from, it, prefix) }
                     }
                 }
                 val total = work.size
-                if (total == 0) { main.post { busy = false; listener.onDone(0, 0, where, false) }; return@execute }
+                if (total == 0) {
+                    // Say where it looked, so a folder under another name or place can be spotted.
+                    val msg = "$where. No files were found in: ${searched.joinToString(", ")}"
+                    main.post { busy = false; listener.onDone(0, 0, msg, false) }
+                    return@execute
+                }
                 for ((i, w) in work.withIndex()) {
                     if (cancelled) break
                     try {
@@ -98,7 +105,7 @@ class FolderRenamer(private val context: Context) {
                 for (s in job.sources) {
                     val p = projects[s.projectId] ?: continue
                     val prefix = Project.safeFolder(s.name)
-                    if (p.id == homeProject.id && prefix == newPrefix) continue
+                    if (p.id == homeProject.id && prefix.equals(newPrefix, ignoreCase = true)) continue
                     runCatching { removeIfEmpty(p, prefix) }
                 }
             } catch (e: Exception) {
@@ -142,8 +149,7 @@ class FolderRenamer(private val context: Context) {
             if (tree == null || !tree.canWrite()) error("Can't write to ${project.folderDescription}")
             var dir: DocumentFile = tree
             for (part in path) {
-                dir = dir.findFile(part)?.takeIf { it.isDirectory }
-                    ?: (if (create) dir.createDirectory(part) else null) ?: return null
+                dir = subfolder(dir, part) ?: (if (create) dir.createDirectory(part) else null) ?: return null
             }
             return SafLoc(dir).apply { dir.listFiles().mapNotNullTo(names) { it.name } }
         }
@@ -155,11 +161,15 @@ class FolderRenamer(private val context: Context) {
         return FileLoc(dir).apply { dir.list()?.let { names += it } }
     }
 
+    /** A folder inside [dir] named [name], whatever its case (older downloads may differ in case from the Users list). */
+    private fun subfolder(dir: DocumentFile, name: String): DocumentFile? =
+        dir.listFiles().firstOrNull { it.isDirectory && it.name.equals(name, ignoreCase = true) }
+
     private fun removeIfEmpty(project: Project, prefix: String) {
         if (project.downloadFolderUri != null) {
             val tree = DocumentFile.fromTreeUri(context, Uri.parse(project.downloadFolderUri)) ?: return
-            val user = tree.findFile(prefix)?.takeIf { it.isDirectory } ?: return
-            KINDS.forEach { k -> user.findFile(k)?.takeIf { it.isDirectory && it.listFiles().isEmpty() }?.delete() }
+            val user = subfolder(tree, prefix) ?: return
+            KINDS.forEach { k -> subfolder(user, k)?.takeIf { it.listFiles().isEmpty() }?.delete() }
             if (user.listFiles().isEmpty()) user.delete()
             return
         }
@@ -206,9 +216,12 @@ class FolderRenamer(private val context: Context) {
         }
         override fun files(): List<Ref> {
             val out = ArrayList<Ref>()
-            context.contentResolver.query(collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?", arrayOf(relativePath), null)?.use { c ->
+            // LIKE ignores case (and _ or % only widen the match), then the exact path is checked ignoring case.
+            context.contentResolver.query(collection,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.RELATIVE_PATH),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?", arrayOf(relativePath), null)?.use { c ->
                 while (c.moveToNext()) {
+                    if (!c.getString(2).orEmpty().equals(relativePath, ignoreCase = true)) continue
                     val name = c.getString(1) ?: continue
                     out += MediaRef(ContentUris.withAppendedId(collection, c.getLong(0)), name)
                 }
@@ -226,7 +239,7 @@ class FolderRenamer(private val context: Context) {
                 context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             }
         }
-        override fun sameAs(other: Loc) = other is MediaLoc && other.relativePath == relativePath
+        override fun sameAs(other: Loc) = other is MediaLoc && other.relativePath.equals(relativePath, ignoreCase = true)
         override fun moveTo(file: Ref, target: Loc, name: String) {
             if (target is MediaLoc) {
                 val values = ContentValues().apply {

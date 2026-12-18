@@ -158,16 +158,11 @@ class ProjectActivity : AppCompatActivity() {
         val projects = ProjectStore.all(this).associateBy { it.id }
         users.forEach { u ->
             list.addView(line(u.name, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium, top = 12))
-            val detail = when {
-                u.images < 0 -> "Downloaded before counts were kept"
-                !u.hasFiles -> "No downloads yet" + (u.lastAt.takeIf { it > 0 }?.let { " · added ${fmt.format(java.util.Date(it))}" } ?: "")
-                else -> listOfNotNull(
-                    "${u.images} image${if (u.images == 1) "" else "s"}",
-                    "${u.videos} video${if (u.videos == 1) "" else "s"}",
-                    u.lastAt.takeIf { it > 0 }?.let { "last ${fmt.format(java.util.Date(it))}" },
-                ).joinToString(" · ")
+            // Download counts are kept for numbering files but not shown here; only when it was last used.
+            u.lastAt.takeIf { it > 0 }?.let {
+                list.addView(line("${if (u.hasFiles) "Last download" else "Added"} ${fmt.format(java.util.Date(it))}",
+                    com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
             }
-            list.addView(line(detail, com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
             val home = UserLinks.home(this, project.id, u.name)
             if (home != null) {
                 val others = UserLinks.connected(this, project.id, u.name).joinToString(", ") { (pid, n) ->
