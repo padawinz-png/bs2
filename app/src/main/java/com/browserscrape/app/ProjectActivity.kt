@@ -177,17 +177,18 @@ class ProjectActivity : AppCompatActivity() {
                 list.addView(line("Connected to $others · saves as $homeLabel",
                     com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
             }
-            val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            val row = com.google.android.material.chip.ChipGroup(this)
             fun button(text: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
                 this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
             ).apply {
                 this.text = text
                 setOnClickListener { onClick() }
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = (8 * dp).toInt() }
+                layoutParams = android.view.ViewGroup.MarginLayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                )
             }
             row.addView(button("Connect") { connectUser(u) })
+            if (home != null) row.addView(button("Folder name") { chooseFolderName(u) })
             if (home != null) row.addView(button("Disconnect") {
                 UserLinks.unlink(this, project.id, u.name)
                 showUsers()
@@ -219,10 +220,53 @@ class ProjectActivity : AppCompatActivity() {
             Toast.makeText(this, "There are no other usernames to connect with yet", Toast.LENGTH_LONG).show()
             return
         }
-        val labels = choices.map { "${it.user.name} — ${it.project.name}" }.toTypedArray()
+        val group = UserLinks.group(this, project.id, u.name).map { (pid, n) -> pid + "|" + n.lowercase() }.toSet()
+        fun inGroup(c: Choice) = (c.project.id + "|" + c.user.name.lowercase()) in group
+        // Already connected ones first, marked; picking anyone else adds them to this group.
+        val sorted = choices.sortedByDescending { inGroup(it) }
+        val labels = sorted.map { "${if (inGroup(it)) "✓ " else ""}${it.user.name} — ${it.project.name}${if (inGroup(it)) " (connected)" else ""}" }.toTypedArray()
         MaterialAlertDialogBuilder(this)
-            .setTitle("Connect ${u.name} with…")
-            .setItems(labels) { _, i -> connectTo(u, choices[i].project, choices[i].user) }
+            .setTitle(if (group.size > 1) "Add to ${u.name}'s connections" else "Connect ${u.name} with…")
+            .setItems(labels) { _, i ->
+                if (inGroup(sorted[i])) Toast.makeText(this, "${sorted[i].user.name} is already connected", Toast.LENGTH_SHORT).show()
+                else connectTo(u, sorted[i].project, sorted[i].user)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /**
+     * Choose which connected username is used for folders and file names. The files are then moved
+     * and renamed on the main screen, with the progress bar at the top.
+     */
+    private fun chooseFolderName(u: DownloadCounter.User) {
+        val home = UserLinks.home(this, project.id, u.name) ?: return
+        val projects = ProjectStore.all(this).associateBy { it.id }
+        val members = UserLinks.group(this, project.id, u.name)
+        fun isHome(m: Pair<String, String>) = m.first == home.projectId && m.second.equals(home.name, ignoreCase = true)
+        val labels = members.map { m ->
+            "${if (isHome(m)) "✓ " else ""}${m.second} — ${projects[m.first]?.name ?: "deleted project"}${if (isHome(m)) " (current)" else ""}"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Folder and file name for ${u.name}'s connections")
+            .setItems(labels) { _, i ->
+                val m = members[i]
+                val newHome = UserLinks.Home(m.first, m.second)
+                val target = "${projects[m.first]?.folderDescription ?: "?"}/${Project.safeFolder(m.second)}"
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Use “${m.second}”?")
+                    .setMessage("The folders of all ${members.size} connected usernames are moved to $target, and their files renamed to ${Project.safeFolder(m.second)}1, ${Project.safeFolder(m.second)}2, … (numbers are kept where possible). New downloads go there too. Progress shows at the top of the main screen.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Rename") { _, _ ->
+                        UserLinks.setHome(this, project.id, u.name, newHome)
+                        FolderRenamer.pending = FolderRenamer.Job(
+                            members.map { FolderRenamer.Source(it.first, it.second) } + FolderRenamer.Source(home.projectId, home.name),
+                            newHome,
+                        )
+                        finish()
+                    }
+                    .show()
+            }
             .setNegativeButton("Cancel", null)
             .show()
     }

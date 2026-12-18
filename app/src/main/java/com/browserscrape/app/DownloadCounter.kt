@@ -50,6 +50,15 @@ object DownloadCounter {
         if (n !== o) store(c, numberProjectId, n)
     }
 
+    /** Makes sure numbering for [prefix] goes on above [number] (after files were renamed into it). */
+    @Synchronized
+    fun raiseLastNumber(c: Context, projectId: String, prefix: String, video: Boolean, number: Int) {
+        val o = load(c, projectId)
+        val last = o.optJSONObject("last") ?: JSONObject().also { o.put("last", it) }
+        last.put(key(prefix, video), maxOf(number, last.optInt(key(prefix, video))))
+        store(c, projectId, o)
+    }
+
     /** Saves a username in the project without any downloads. Returns false if it was already there. */
     @Synchronized
     fun addUser(c: Context, projectId: String, name: String): Boolean {

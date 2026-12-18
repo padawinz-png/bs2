@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var videoTab: VideoTab
     private val videoAdapter: VideoAdapter get() = videoTab.adapter
     private lateinit var downloader: ImageDownloader
+    private val renamer by lazy { FolderRenamer(this) }
     private lateinit var project: Project
     private lateinit var projectButton: Button
     private lateinit var selectAllButton: com.google.android.material.button.MaterialButton
@@ -156,7 +157,7 @@ class MainActivity : AppCompatActivity() {
             if (autoRunning) setAutoswipe(false)
             webView.reload()
         }
-        findViewById<View>(R.id.btn_cancel_download).setOnClickListener { downloader.cancel() }
+        findViewById<View>(R.id.btn_cancel_download).setOnClickListener { downloader.cancel(); renamer.cancel() }
         setUpAutoswiper()
         findViewById<View>(R.id.btn_fullscreen).setOnClickListener {
             setPanel(if (panel == Panel.FULL) Panel.NORMAL else Panel.FULL)
@@ -214,6 +215,38 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         applySettings()
         reloadProject()
+        runPendingRename()
+    }
+
+    /** Moves and renames connected users' folders chosen in the project editor, with the top progress bar. */
+    private fun runPendingRename() {
+        val job = FolderRenamer.pending ?: return
+        if (downloader.busy || renamer.busy) return // picked up when the running job ends
+        FolderRenamer.pending = null
+        if (autoRunning) setAutoswipe(false)
+        showDownloadBar(true)
+        val bar = findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.download_progress)
+        bar.setProgressCompat(0, false)
+        findViewById<TextView>(R.id.download_text).text = "Renaming…"
+        renamer.run(job, object : ImageDownloader.Listener {
+            override fun onProgress(fraction: Float, text: String) {
+                bar.setProgressCompat((fraction * 1000).toInt(), true)
+                findViewById<TextView>(R.id.download_text).text = text
+            }
+
+            override fun onDone(saved: Int, failed: Int, where: String, cancelled: Boolean) {
+                showDownloadBar(false)
+                val s = if (saved == 1) "" else "s"
+                status.text = when {
+                    cancelled -> "Renaming stopped: moved $saved file$s to $where"
+                    saved == 0 && failed == 0 -> "Nothing to rename. New downloads go to $where"
+                    failed == 0 -> "Renamed $saved file$s into $where"
+                    else -> "Renamed $saved file$s, $failed couldn't be moved ($where)"
+                }
+                Toast.makeText(this@MainActivity, status.text, Toast.LENGTH_LONG).show()
+                runPendingRename()
+            }
+        })
     }
 
     // ---- Projects ----
@@ -739,8 +772,8 @@ class MainActivity : AppCompatActivity() {
      */
     private fun startDownload(items: List<ImageDownloader.Item>, referer: String, video: Boolean) {
         if (items.isEmpty()) return
-        if (downloader.busy) {
-            Toast.makeText(this, "A download is already running", Toast.LENGTH_SHORT).show()
+        if (downloader.busy || renamer.busy) {
+            Toast.makeText(this, if (renamer.busy) "Wait until renaming is done" else "A download is already running", Toast.LENGTH_SHORT).show()
             return
         }
         if (autoRunning) setAutoswipe(false)
@@ -765,6 +798,7 @@ class MainActivity : AppCompatActivity() {
                     else -> "Saved $saved, $failed failed ($where)"
                 }
                 Toast.makeText(this@MainActivity, status.text, Toast.LENGTH_SHORT).show()
+                runPendingRename()
             }
         })
     }
@@ -1417,6 +1451,7 @@ class MainActivity : AppCompatActivity() {
         xVideos.tab.adapter.shutdown()
         igVideos.tab.adapter.shutdown()
         downloader.shutdown()
+        renamer.shutdown()
         super.onDestroy()
     }
 

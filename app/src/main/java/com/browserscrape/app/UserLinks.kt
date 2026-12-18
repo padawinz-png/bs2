@@ -50,6 +50,20 @@ object UserLinks {
         cleanUp(c)
     }
 
+    /** This user and everyone connected to it, as (projectId, name) pairs. */
+    fun group(c: Context, projectId: String, name: String): List<Pair<String, String>> =
+        listOf(projectId to name) + connected(c, projectId, name)
+
+    /** Changes which username (and project) a connected group saves as. */
+    @Synchronized
+    fun setHome(c: Context, projectId: String, name: String, home: Home) {
+        val old = home(c, projectId, name) ?: return
+        val value = JSONObject().put("project", home.projectId).put("name", home.name).toString()
+        val edit = prefs(c).edit()
+        prefs(c).all.forEach { (k, v) -> if (parse(v as? String) == old) edit.putString(k, value) }
+        edit.apply()
+    }
+
     @Synchronized
     fun unlink(c: Context, projectId: String, name: String) {
         prefs(c).edit().remove(key(projectId, name)).apply()
