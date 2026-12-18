@@ -68,22 +68,35 @@
     return String(u).replace(/^https?:\/\//, '').split(/[?#]/)[0].replace(/\.[a-z0-9]+$/i, '');
   }
 
-  // Video players on the page now: their poster images, and the post ids of posts that contain one.
+  // True when at least part of the element is inside the visible screen area. X keeps a few
+  // posts above and below the screen rendered, so "in the page" isn't enough.
+  function onScreen(el) {
+    var r = el.getBoundingClientRect();
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var vw = window.innerWidth || document.documentElement.clientWidth;
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+  }
+
+  // Video players visible on screen now, identified by their poster image (each X video has its
+  // own). A player without a poster falls back to its own post's id (the post's time link, not
+  // links to quoted posts or threads).
   function onPage() {
     var posters = {}, posts = {};
     document.querySelectorAll('video').forEach(function (v) {
+      if (!onScreen(v)) return;
       var p = thumbKey(v.getAttribute('poster'));
-      if (p) posters[p] = 1;
+      if (p) { posters[p] = 1; return; }
       var art = v.closest('article') || v.closest('[data-testid="tweet"]');
-      if (!art) return;
-      art.querySelectorAll('a[href*="/status/"]').forEach(function (a) {
-        var m = /\/status\/(\d+)/.exec(a.getAttribute('href') || '');
-        if (m) posts[m[1]] = 1;
-      });
+      var t = art && art.querySelector('a[href*="/status/"] time');
+      var a = t && t.closest('a');
+      var m = a && /\/status\/(\d+)/.exec(a.getAttribute('href') || '');
+      if (m) posts[m[1]] = 1;
+      else {
+        // A post opened on its own page has no time link on the main post: use the address.
+        var here = /\/status\/(\d+)/.exec(location.pathname);
+        if (here) posts[here[1]] = 1;
+      }
     });
-    // A post opened on its own page: its id is in the address.
-    var here = /\/status\/(\d+)/.exec(location.pathname);
-    if (here && document.querySelector('video')) posts[here[1]] = 1;
     return { posters: posters, posts: posts };
   }
 

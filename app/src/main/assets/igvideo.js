@@ -141,10 +141,18 @@
     return m ? m[1] : '';
   }
 
-  // Post codes of posts that have a video player on the page now.
+  // True when at least part of the element is inside the visible screen area.
+  function onScreen(el) {
+    var r = el.getBoundingClientRect();
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var vw = window.innerWidth || document.documentElement.clientWidth;
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+  }
+
+  // Post codes of posts that have a video player visible on screen now.
   function onPage() {
     var codes = {};
-    var vids = document.querySelectorAll('video');
+    var vids = Array.prototype.filter.call(document.querySelectorAll('video'), onScreen);
     vids.forEach(function (v) {
       var el = v;
       for (var depth = 0; el && depth < 25; depth++, el = el.parentElement) {
