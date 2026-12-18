@@ -268,14 +268,25 @@ class ProjectActivity : AppCompatActivity() {
         }
         val group = UserLinks.group(this, project.id, u.name).map { (pid, n) -> pid + "|" + n.lowercase() }.toSet()
         fun inGroup(c: Choice) = (c.project.id + "|" + c.user.name.lowercase()) in group
-        // Already connected ones first, marked; picking anyone else adds them to this group.
-        val sorted = choices.sortedByDescending { inGroup(it) }
-        val labels = sorted.map { "${if (inGroup(it)) "✓ " else ""}${UserLinks.displayName(this, it.project.id, it.user.name)} — ${it.project.name}${if (inGroup(it)) " (connected)" else ""}" }.toTypedArray()
+        // Users already connected together are one row: "shared name — project1, project2".
+        val rows = choices.groupBy { c ->
+            UserLinks.home(this, c.project.id, c.user.name)?.let { "home|${it.projectId}|${it.name.lowercase()}" }
+                ?: "user|${c.project.id}|${c.user.name.lowercase()}"
+        }.values.toList()
+        // This user's own group first, marked; picking any other row adds that whole group to this one.
+        val sorted = rows.sortedWith(compareByDescending<List<Choice>> { r -> r.any(::inGroup) }
+            .thenBy { r -> UserLinks.displayName(this, r[0].project.id, r[0].user.name).lowercase() })
+        val labels = sorted.map { r ->
+            val mine = r.any(::inGroup)
+            "${if (mine) "✓ " else ""}${UserLinks.displayName(this, r[0].project.id, r[0].user.name)} — " +
+                r.map { it.project.name }.distinct().joinToString(", ") + if (mine) " (connected)" else ""
+        }.toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle(if (group.size > 1) "Add to ${UserLinks.displayName(this, project.id, u.name)}'s connections" else "Connect ${u.name} with…")
             .setItems(labels) { _, i ->
-                if (inGroup(sorted[i])) Toast.makeText(this, "${sorted[i].user.name} is already connected", Toast.LENGTH_SHORT).show()
-                else connectTo(u, sorted[i].project, sorted[i].user)
+                val r = sorted[i]
+                if (r.any(::inGroup)) Toast.makeText(this, "Already connected", Toast.LENGTH_SHORT).show()
+                else connectTo(u, r[0].project, r[0].user)
             }
             .setNegativeButton("Cancel", null)
             .show()
