@@ -234,7 +234,6 @@ class MainActivity : AppCompatActivity() {
         videoAdapter.setNameFilters(project.videoNameFilters)
         scraper.folderClasses = project.activeFolderClasses
         scraper.instagram = project.isInstagram
-        findViewById<View>(R.id.btn_post_load).visibility = if (project.isInstagram) View.VISIBLE else View.GONE
         if (project.isInstagram && Project.isInstagramUrl(webView.url.orEmpty())) webView.evaluateJavascript(igSelectScript, null)
         applyTabs()
         render() // the Video tab's list depends on the project (X, Instagram or plain)
@@ -448,7 +447,6 @@ class MainActivity : AppCompatActivity() {
         val sortButton = findViewById<Button>(R.id.btn_sort_images)
         imageSortButton = sortButton
         findViewById<Button>(R.id.btn_load_images).setOnClickListener { loadImages() }
-        findViewById<Button>(R.id.btn_post_load).setOnClickListener { loadSelectedPosts() }
         downloader = ImageDownloader(this, webView.settings.userAgentString)
         imageAdapter = ImageAdapter(
             this, webView.settings.userAgentString,
@@ -636,8 +634,16 @@ class MainActivity : AppCompatActivity() {
 
     /** Scrapes the page as it is now, keeping the images already listed and adding new ones below. */
     private fun loadImages() {
-        if (scraper.currentUrl == null) Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
-        else { mergeImagesOnNextResult = true; rescrape() }
+        if (scraper.currentUrl == null) { Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show(); return }
+        // Instagram, Images tab: with posts ticked on the profile grid, Load adds only those posts.
+        if (project.isInstagram && effectiveTab() == ScrapeResult.Tab.IMAGES) {
+            webView.evaluateJavascript("(window.__bsIgSel||[]).length") { raw ->
+                if ((raw?.toIntOrNull() ?: 0) > 0) loadSelectedPosts()
+                else { mergeImagesOnNextResult = true; rescrape() }
+            }
+            return
+        }
+        mergeImagesOnNextResult = true; rescrape()
     }
 
     private fun setSelectAllIcon(b: com.google.android.material.button.MaterialButton, allSelected: Boolean) {
@@ -686,7 +692,7 @@ class MainActivity : AppCompatActivity() {
         val sel = o.optJSONArray("sel")?.length() ?: 0
         if (sel == 0) {
             status.text = ""
-            Toast.makeText(this, "Tick posts on the profile grid first (the circle in each post's corner)", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Tick posts on the profile grid first (the box in each post's corner)", Toast.LENGTH_LONG).show()
             return
         }
         val r = o.optJSONObject("r") ?: JSONObject()

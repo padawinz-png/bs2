@@ -13,7 +13,8 @@
 
   function style(box, on) {
     box.textContent = on ? '\u2713' : '';
-    box.style.background = on ? '#1877F2' : 'rgba(0,0,0,0.35)';
+    box.style.background = on ? '#1877F2' : 'rgba(0,0,0,0.25)';
+    box.style.borderColor = on ? '#1877F2' : '#fff';
   }
 
   function onProfile() { return location.pathname.length > 1 && !NOT_PROFILE.test(location.pathname); }
@@ -29,9 +30,9 @@
         if (getComputedStyle(a).position === 'static') a.style.position = 'relative';
         box = document.createElement('div');
         box.className = 'bs-ig-sel';
-        box.style.cssText = 'position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;' +
-          'border:2px solid #fff;color:#fff;font:bold 16px/22px sans-serif;text-align:center;z-index:9999;' +
-          'box-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer;';
+        box.style.cssText = 'position:absolute;top:6px;right:6px;width:24px;height:24px;box-sizing:border-box;border-radius:3px;' +
+          'border:2px solid #fff;color:#fff;font:bold 16px/20px sans-serif;text-align:center;z-index:9999;' +
+          'box-shadow:0 0 0 1px #000;cursor:pointer;';
         box.addEventListener('click', function (e) {
           e.preventDefault(); e.stopPropagation();
           var c = box.getAttribute('data-code');
