@@ -154,6 +154,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btn_tab_load).setOnClickListener { loadImages() }
         findViewById<View>(R.id.btn_link_page).setOnClickListener { showLinkMenu(it) }
+        findViewById<View>(R.id.btn_all_users).setOnClickListener { showAllUsers() }
         tabs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitTabRow() }
         tabs.getChildAt(0)?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitTabRow() }
         findViewById<View>(R.id.btn_refresh).setOnClickListener {
@@ -224,6 +225,101 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---- Linked pages ----
+
+    /**
+     * The users icon: every username of every project, with connected usernames shown once (under the
+     * name their files are saved as). Each row's arrow opens the pages linked to any of its usernames;
+     * tapping one switches to that username's project and opens the page.
+     */
+    private fun showAllUsers() {
+        data class Member(val project: Project, val user: DownloadCounter.User)
+        val projects = ProjectStore.all(this)
+        val byId = projects.associateBy { it.id }
+        val groups = LinkedHashMap<String, MutableList<Member>>()
+        val titles = HashMap<String, String>()
+        projects.forEach { p ->
+            DownloadCounter.users(this, p.id, p.defaultFolderName).forEach { u ->
+                val home = UserLinks.home(this, p.id, u.name)
+                val key = if (home != null) "home|${home.projectId}|${home.name.lowercase()}" else "user|${p.id}|${u.name.lowercase()}"
+                groups.getOrPut(key) { mutableListOf() } += Member(p, u)
+                titles[key] = home?.name ?: u.name
+            }
+        }
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(8), px(16), px(8)) }
+        lateinit var dialog: androidx.appcompat.app.AlertDialog
+        if (groups.isEmpty()) list.addView(TextView(this).apply {
+            text = "No usernames yet. They show up once you download images or videos tagged with one, or save one with Add username in the pick tool."
+            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+        })
+        groups.entries.sortedBy { titles[it.key].orEmpty().lowercase() }.forEach { (key, members) ->
+            val links = members.filter { it.user.page != null }
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, px(6), 0, px(6))
+            }
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(TextView(this).apply {
+                text = titles[key] + if (links.isNotEmpty()) "  (${links.size} link${if (links.size == 1) "" else "s"})" else ""
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
+            })
+            texts.addView(TextView(this).apply {
+                text = members.joinToString(", ") { "${it.user.name} · ${it.project.name}" }
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+            })
+            header.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val arrow = android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.ic_expand_more)
+                imageTintList = android.content.res.ColorStateList.valueOf(
+                    com.google.android.material.color.MaterialColors.getColor(webView, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                contentDescription = "Show links"
+            }
+            header.addView(arrow, LinearLayout.LayoutParams(px(40), px(40)))
+            val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(px(12), 0, 0, px(6)) }
+            if (links.isEmpty()) body.addView(TextView(this).apply {
+                text = "No linked pages. Link one with the link icon while the page is open."
+                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
+            })
+            links.forEach { m ->
+                val url = m.user.page!!
+                body.addView(TextView(this).apply {
+                    text = "↗  ${m.user.name} · ${m.project.name}\n$url"
+                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+                    setTextColor(com.google.android.material.color.MaterialColors.getColor(webView, com.google.android.material.R.attr.colorPrimary))
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, px(6), 0, px(6))
+                    background = android.util.TypedValue().let { tv ->
+                        theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                        androidx.core.content.ContextCompat.getDrawable(this@MainActivity, tv.resourceId)
+                    }
+                    setOnClickListener {
+                        dialog.dismiss()
+                        if (byId[m.project.id] != null && m.project.id != project.id) {
+                            ProjectStore.setActive(this@MainActivity, m.project.id)
+                            reloadProject()
+                        }
+                        urlInput.setText(url)
+                        startScrape(url)
+                    }
+                })
+            }
+            header.setOnClickListener {
+                val open = body.visibility != View.VISIBLE
+                body.visibility = if (open) View.VISIBLE else View.GONE
+                arrow.setImageResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more)
+            }
+            list.addView(header)
+            list.addView(body)
+        }
+        dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("All users (${groups.size})")
+            .setView(android.widget.ScrollView(this).apply { addView(list) })
+            .setPositiveButton("Close", null)
+            .show()
+    }
 
     /** The link icon: link the open page to a username in the project, or open a page linked before. */
     private fun showLinkMenu(anchor: View) {

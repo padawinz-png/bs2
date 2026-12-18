@@ -87,6 +87,8 @@ How downloads are saved:
 
 Then press **Start**. While it runs the icon becomes ■; tap it to stop. Your last choices are remembered. Swipes work like a real finger swipe, so sites with swipeable galleries respond to them. With Up or Down, when the "nothing changed" limit is reached, the autoswiper first looks for a visible **Load** or **Load more** button (also Show, See or View more). It clicks it, resets the count and keeps going. It stops only when there's no such button, or after 3 clicks in a row that brought nothing new. The autoswiper options are no longer in Settings.
 
+**All users:** the people icon in the top row opens a list of every username in every project. Connected usernames show once, under the name their files are saved as, with the usernames and projects they're made of below. Tap a row (or its arrow) to show the pages linked to any of its usernames; tap a page to switch to that project and open it.
+
 **Linked pages:** the link icon in the top row (left of the pick icon). **Link this page to a username…** saves the open page's address on a username in the project: pick one from the Users list (🔗 marks users that already have a page) or type a new one (filled in with the current username). The menu then lists every linked page (↗ name) so you can open it with one tap. In the project editor's Users tab, linked users show their page with **Open** (goes back to the main screen and opens it) and **Unlink page**.
 
 **Refresh:** the ↻ icon in the top row reloads the page. Rotating the screen keeps the page open.

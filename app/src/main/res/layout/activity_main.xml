@@ -69,6 +69,14 @@
             android:src="@drawable/ic_refresh"
             app:tint="?attr/colorOnSurfaceVariant" />
         <ImageButton
+            android:id="@+id/btn_all_users"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="All users"
+            android:src="@drawable/ic_group"
+            app:tint="?attr/colorOnSurfaceVariant" />
+        <ImageButton
             android:id="@+id/btn_link_page"
             android:layout_width="44dp"
             android:layout_height="48dp"
