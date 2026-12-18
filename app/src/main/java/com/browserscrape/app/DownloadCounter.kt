@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /**
  * In-app count of downloads per project: total images and videos, and the last number used for
- * each model name and kind, so numbering keeps going even if files were moved or deleted.
+ * each username and kind, so numbering keeps going even if files were moved or deleted.
  */
 object DownloadCounter {
     private const val PREFS = "download_counts"

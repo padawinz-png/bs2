@@ -21,9 +21,9 @@ import java.util.concurrent.Executors
 /**
  * Saves images and videos for a project, one file at a time:
  * 1. download to a temporary file, 2. strip metadata ([MetadataStripper]), 3. save it as
- * "<model name><n>.<type>" in <project folder>/<model name>/images (or /videos).
+ * "<username><n>.<type>" in <project folder>/<username>/images (or /videos).
  *
- * The model name is the one assigned when the item was loaded. Without one, files go straight into
+ * The username is the one assigned when the item was loaded. Without one, files go straight into
  * <project folder>/images|videos, named after the project. The number is one more than the highest
  * of: the files already in that folder, and the app's own count ([DownloadCounter]).
  *

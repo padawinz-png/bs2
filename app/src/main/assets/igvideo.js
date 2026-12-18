@@ -9,6 +9,31 @@
   var map = {}, order = [], MAX = 3000;
   // Photo items of stories and highlights (for the Images tab), by item id.
   var photos = {}, photoOrder = [];
+  // Photos of posts, by post code: [{src, width, height, n}] in carousel order (for "Post load").
+  var postPhotos = {}, postUsers = {};
+
+  function bestCandidate(o) {
+    var cands = o.image_versions2 && o.image_versions2.candidates;
+    var best = null;
+    if (Array.isArray(cands)) cands.forEach(function (c) {
+      if (c && c.url && (!best || (c.width || 0) * (c.height || 0) > (best.width || 0) * (best.height || 0))) best = c;
+    });
+    if (!best && o.display_url) best = { url: o.display_url, width: o.dimensions && o.dimensions.width, height: o.dimensions && o.dimensions.height };
+    return best;
+  }
+
+  function addPostPhoto(o, ctx) {
+    var code = ctx.code;
+    if (!code) return;
+    var best = bestCandidate(o);
+    if (!best) return;
+    var list = postPhotos[code] || (postPhotos[code] = []);
+    var n = ctx.n || 1;
+    for (var i = 0; i < list.length; i++) if (list[i].n === n || list[i].src === best.url) { list[i] = { src: best.url, width: best.width || 0, height: best.height || 0, n: n }; return; }
+    list.push({ src: best.url, width: best.width || 0, height: best.height || 0, n: n });
+    list.sort(function (a, b) { return a.n - b.n; });
+    if (ctx.user) postUsers[code] = ctx.user;
+  }
 
   function addPhoto(o, ctx) {
     var cands = o.image_versions2 && o.image_versions2.candidates;
@@ -96,6 +121,9 @@
       };
       if (o.video_versions || (o.video_url && o.is_video !== false)) { try { add(o, c); } catch (e) {} }
       else if (c.reel && o.image_versions2 && (o.pk || o.id)) { try { addPhoto(o, c); } catch (e) {} }
+      // A post photo: a single-image post, or one image of a carousel (the carousel's own cover is skipped).
+      else if (!c.reel && c.code && (o.image_versions2 || o.display_url) && !o.carousel_media && !o.edge_sidecar_to_children &&
+               (o.code || o.shortcode || c.n)) { try { addPostPhoto(o, c); } catch (e) {} }
       for (var k in o) {
         var v = o[k];
         if (!v || typeof v !== 'object' || k === 'video_versions') continue;
@@ -222,6 +250,17 @@
 
   window.__bsIG = {
     scan: scan,
+    // All photos of the given posts (by code), in order, for the Images tab's "Post load".
+    postImages: function (codes) {
+      scanEmbedded();
+      var out = [], missing = [];
+      (codes || []).forEach(function (code) {
+        var list = postPhotos[code];
+        if (!list || !list.length) { missing.push(code); return; }
+        list.forEach(function (p) { out.push({ src: p.src, width: p.width, height: p.height, user: postUsers[code] || '', code: code, n: p.n }); });
+      });
+      return { images: out, missing: missing };
+    },
     // Photos of the open story or highlight, full size, for the Images tab.
     storyImages: function () {
       scanEmbedded();

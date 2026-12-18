@@ -292,7 +292,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:enabled="false"
-                    android:text="Model name" />
+                    android:text="Username" />
                 <Button
                     android:id="@+id/pick_check"
                     style="@style/Widget.Material3.Button.TextButton"
@@ -395,6 +395,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Load" />
+                <Button
+                    android:id="@+id/btn_post_load"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="Post load"
+                    android:visibility="gone" />
                 <Button
                     android:id="@+id/btn_clear_images"
                     style="@style/Widget.Material3.Button.TextButton"

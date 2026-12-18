@@ -66,6 +66,9 @@ class ImageAdapter(
 
     fun folderOf(src: String): String? = folderBySrc[src]
 
+    /** Gives one image a username/folder of its own (e.g. the owner of an Instagram post), unless it has one. */
+    fun tagFolder(src: String, name: String) { folderBySrc.putIfAbsent(src, name) }
+
     private fun tagFolders(list: List<Image>) {
         val f = currentFolder ?: return
         list.forEach { if (it.src !in folderBySrc) folderBySrc[it.src] = f }

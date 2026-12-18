@@ -86,6 +86,7 @@ class MainActivity : AppCompatActivity() {
     /** "Load more" clicks in a row that brought nothing new (vertical autoswiper). */
     private var autoLoadMoreClicks = 0
     private val loadMoreScript by lazy { assets.open("loadmore.js").bufferedReader().use { it.readText() } }
+    private val igSelectScript by lazy { assets.open("igselect.js").bufferedReader().use { it.readText() } }
     private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -224,6 +225,8 @@ class MainActivity : AppCompatActivity() {
         videoAdapter.setNameFilters(project.videoNameFilters)
         scraper.folderClass = project.folderNameClass
         scraper.instagram = project.isInstagram
+        findViewById<View>(R.id.btn_post_load).visibility = if (project.isInstagram) View.VISIBLE else View.GONE
+        if (project.isInstagram && Project.isInstagramUrl(webView.url.orEmpty())) webView.evaluateJavascript(igSelectScript, null)
         applyTabs()
         render() // the Video tab's list depends on the project (X, Instagram or plain)
         if (project.id != previousId) {
@@ -430,6 +433,7 @@ class MainActivity : AppCompatActivity() {
         val sortButton = findViewById<Button>(R.id.btn_sort_images)
         imageSortButton = sortButton
         findViewById<Button>(R.id.btn_load_images).setOnClickListener { loadImages() }
+        findViewById<Button>(R.id.btn_post_load).setOnClickListener { loadSelectedPosts() }
         downloader = ImageDownloader(this, webView.settings.userAgentString)
         imageAdapter = ImageAdapter(
             this, webView.settings.userAgentString,
@@ -639,6 +643,32 @@ class MainActivity : AppCompatActivity() {
         listOf(videoTab, xVideos.tab, igVideos.tab).forEach { it.applySort(name) }
     }
 
+    /**
+     * Instagram projects: adds every image of the posts ticked on the profile grid to the Images
+     * tab, tagged with the post owner's username, then clears the ticks.
+     */
+    private fun loadSelectedPosts() {
+        webView.evaluateJavascript("(function(){var s=window.__bsIgSel||[];return JSON.stringify({sel:s,r:(window.__bsIG&&window.__bsIG.postImages(s))||{images:[],missing:s}});})()") { raw ->
+            val o = runCatching { JSONObject(org.json.JSONTokener(raw).nextValue() as String) }.getOrNull()
+            val sel = o?.optJSONArray("sel")?.length() ?: 0
+            if (o == null || sel == 0) {
+                Toast.makeText(this, "Tick posts on the profile grid first (the circle in each post's corner)", Toast.LENGTH_LONG).show()
+                return@evaluateJavascript
+            }
+            val r = o.optJSONObject("r") ?: JSONObject()
+            val arr = r.optJSONArray("images") ?: org.json.JSONArray()
+            val images = (0 until arr.length()).map { arr.getJSONObject(it) }
+            images.forEach { img -> img.optString("user").takeIf { it.isNotBlank() }?.let { imageAdapter.tagFolder(img.optString("src"), it) } }
+            imageAdapter.add(images.map { ImageAdapter.Image(it.optString("src"), "@" + it.optString("user"), it.optInt("width"), it.optInt("height")) })
+            val missing = r.optJSONArray("missing")?.length() ?: 0
+            webView.evaluateJavascript("window.__bsIgSelClear&&window.__bsIgSelClear()", null)
+            status.text = "Added ${images.size} images from ${sel - missing} post${if (sel - missing == 1) "" else "s"}" +
+                if (missing > 0) ". $missing post${if (missing == 1) "" else "s"} had no data yet: scroll down a bit so Instagram loads them, or open the post, then try again." else ""
+            Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
+            showTab(ScrapeResult.Tab.IMAGES)
+        }
+    }
+
     private fun updateImageHeader() {
         val n = imageAdapter.selected.size
         downloadSelectedButton.isEnabled = n > 0
@@ -717,7 +747,10 @@ class MainActivity : AppCompatActivity() {
     private fun setUpPicker() {
         // Must be registered before the first page loads, or the page can't see it.
         webView.addJavascriptInterface(PickBridge(), "BSPick")
-        scraper.onPageLoaded = { if (pickMode) webView.evaluateJavascript(pickScript, null) }
+        scraper.onPageLoaded = {
+            if (pickMode) webView.evaluateJavascript(pickScript, null)
+            if (project.isInstagram) webView.evaluateJavascript(igSelectScript, null)
+        }
         findViewById<View>(R.id.btn_pick).setOnClickListener { setPickMode(!pickMode) }
         findViewById<Button>(R.id.pick_done).setOnClickListener { setPickMode(false) }
         findViewById<Button>(R.id.pick_parent).setOnClickListener {
@@ -734,7 +767,7 @@ class MainActivity : AppCompatActivity() {
                 ProjectStore.addFolderClass(this, project.id, classes)
                 reloadProject()
             }
-            findViewById<TextView>(R.id.pick_info).text = "Model name: $name" +
+            findViewById<TextView>(R.id.pick_info).text = "Username: $name" +
                 if (classes.isNotEmpty()) "\nSaved class “$classes” to ${project.name}." else ""
         }
         findViewById<Button>(R.id.pick_check).setOnClickListener { picked?.let(::showElementDetails) }
