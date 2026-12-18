@@ -48,6 +48,10 @@ At the right of the tab bar, the down arrow shrinks the bottom panel to just the
 
 On the Images tab, tick images and tap **Download selected**, or tap **Download all** to save every image that is shown.
 
+## Autoswiper
+
+Left of the top **Load** button: **‹ Start ›**. The arrows swipe the page once (like a finger swipe, for sites with a swipeable gallery) and set the direction; the highlighted arrow is the current direction. **Start** repeats: swipe, wait, Load (new images are added below the ones listed), swipe again, until you tap **Stop**. Set the wait under Settings › Browser › Autoswiper delay.
+
 ## Pick tool
 
 The pointer button left of the gear turns on pick mode. Tap anything on the page and it is highlighted instead of opening (links don't navigate while picking). A bar under the page shows what you picked, with:

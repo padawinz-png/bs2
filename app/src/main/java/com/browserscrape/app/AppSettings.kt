@@ -17,6 +17,9 @@ object AppSettings {
     fun prefs(context: Context): SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
 
     fun showSelector(context: Context) = prefs(context).getBoolean(SHOW_SELECTOR, true)
+    /** Wait between the autoswiper's swipe and its Load, in milliseconds. */
+    fun autoswipeDelayMs(context: Context): Long =
+        prefs(context).getString("autoswipe_delay", "1500")?.toLongOrNull() ?: 1500L
     fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
     fun h6Enabled(context: Context) = prefs(context).getBoolean(H6_ENABLED, true)
 

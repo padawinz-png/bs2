@@ -67,6 +67,14 @@ class MainActivity : AppCompatActivity() {
     private var addSimilarImagesOnNextResult = false
     /** Folder name for images loaded from now on: set with the pick tool, or found on the page by the project's folder class. */
     private var currentFolderName: String? = null
+
+    // Autoswiper: swipe the page, wait, Load, repeat.
+    private val autoHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Separate from autoHandler so stopping never cuts a swipe in half (the page would see a finger left down). */
+    private val swipeHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var autoRunning = false
+    private var autoNext = true
+    private var autoLoadPending = false
     private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -125,6 +133,7 @@ class MainActivity : AppCompatActivity() {
             setPanel(if (panel == Panel.TALL) Panel.NORMAL else Panel.TALL)
         }
         findViewById<View>(R.id.btn_top_load).setOnClickListener { loadImages() }
+        setUpAutoswiper()
         findViewById<View>(R.id.btn_fullscreen).setOnClickListener {
             setPanel(if (panel == Panel.FULL) Panel.NORMAL else Panel.FULL)
         }
@@ -200,6 +209,7 @@ class MainActivity : AppCompatActivity() {
         scraper.filterWords = project.filterWords
         scraper.folderClass = project.folderNameClass
         if (project.id != previousId) {
+            if (autoRunning) setAutoswipe(false)
             setFolderName(null)
             openProjectSite()
         }
@@ -777,6 +787,10 @@ class MainActivity : AppCompatActivity() {
         val addSimilar = addSimilarImagesOnNextResult
         addSimilarImagesOnNextResult = false
         mergeImagesOnNextResult = false
+        if (autoLoadPending) {
+            autoLoadPending = false
+            if (autoRunning) autoHandler.postDelayed(::autoStep, 300)
+        }
         r.onSuccess { json ->
             json.put("realBrowser", BrowserSpoof.realBrowser(webView))
             if (AppSettings.spoofChrome(this)) json.put("spoofBrowser", BrowserSpoof.NAME)
@@ -810,6 +824,83 @@ class MainActivity : AppCompatActivity() {
         }.onFailure { e ->
             status.text = e.message ?: "Scrape failed"
             if (projectMode) Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // ---- Autoswiper ----
+
+    private fun setUpAutoswiper() {
+        findViewById<View>(R.id.btn_swipe_prev).setOnClickListener { setSwipeDirection(next = false); if (!autoRunning) swipePage(false) }
+        findViewById<View>(R.id.btn_swipe_next).setOnClickListener { setSwipeDirection(next = true); if (!autoRunning) swipePage(true) }
+        findViewById<Button>(R.id.btn_autoswipe).setOnClickListener { setAutoswipe(!autoRunning) }
+    }
+
+    /** The highlighted arrow is the direction the autoswiper goes. */
+    private fun setSwipeDirection(next: Boolean) {
+        autoNext = next
+        fun tint(id: Int, on: Boolean) {
+            findViewById<android.widget.ImageButton>(id).imageTintList = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(
+                    webView, if (on) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
+                )
+            )
+        }
+        tint(R.id.btn_swipe_prev, !next)
+        tint(R.id.btn_swipe_next, next)
+    }
+
+    private fun setAutoswipe(on: Boolean) {
+        if (on && scraper.currentUrl == null) {
+            Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        autoRunning = on
+        autoHandler.removeCallbacksAndMessages(null)
+        if (!on) autoLoadPending = false
+        findViewById<Button>(R.id.btn_autoswipe).text = if (on) "Stop" else "Start"
+        if (on) {
+            if (pickMode) setPickMode(false)
+            if (panel == Panel.FULL) setPanel(Panel.NORMAL)
+            if (!projectMode && !pageVisible) setPageVisible(true)
+            webView.post(::autoStep)
+        }
+    }
+
+    /** One round: swipe, wait the delay from Settings, then Load. The next round starts when Load finishes. */
+    private fun autoStep() {
+        if (!autoRunning) return
+        swipePage(autoNext)
+        autoHandler.postDelayed({
+            if (!autoRunning) return@postDelayed
+            autoLoadPending = true
+            mergeImagesOnNextResult = true
+            setBusy(true)
+            scraper.scrapeCurrent(selector(), ::onScraped)
+        }, SWIPE_MS + AppSettings.autoswipeDelayMs(this))
+    }
+
+    /** A real finger swipe across the middle of the page, so the site's own swipe handling runs. */
+    private fun swipePage(next: Boolean) {
+        val w = webView.width.toFloat(); val h = webView.height.toFloat()
+        if (w < 50 || h < 50) return
+        val y = h / 2
+        val fromX = if (next) w * 0.85f else w * 0.15f
+        val toX = if (next) w * 0.15f else w * 0.85f
+        val down = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, x: Float) {
+            val ev = android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
+            ev.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            webView.dispatchTouchEvent(ev)
+            ev.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN, fromX)
+        val steps = 12
+        for (i in 1..steps) {
+            swipeHandler.postDelayed({
+                val x = fromX + (toX - fromX) * i / steps
+                send(android.view.MotionEvent.ACTION_MOVE, x)
+                if (i == steps) send(android.view.MotionEvent.ACTION_UP, x)
+            }, SWIPE_MS * i / steps)
         }
     }
 
@@ -861,6 +952,11 @@ class MainActivity : AppCompatActivity() {
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(urlInput.windowToken, 0)
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (autoRunning) setAutoswipe(false)
+    }
+
     override fun onDestroy() {
         scraper.cancel()
         imageAdapter.shutdown()
@@ -870,6 +966,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_SCRAPE_CHROME = "scrape_chrome"
+        private const val SWIPE_MS = 280L
         private val URL_REGEX = Regex("""https?://\S+""")
     }
 }
