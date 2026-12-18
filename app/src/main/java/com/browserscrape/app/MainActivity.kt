@@ -83,6 +83,9 @@ class MainActivity : AppCompatActivity() {
     /** What the last autoswiper Load saw, and how many Loads in a row saw the same thing. */
     private var autoLastFingerprint: Int? = null
     private var autoUnchanged = 0
+    /** "Load more" clicks in a row that brought nothing new (vertical autoswiper). */
+    private var autoLoadMoreClicks = 0
+    private val loadMoreScript by lazy { assets.open("loadmore.js").bufferedReader().use { it.readText() } }
     private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
 
     private val saveH6File = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -1112,6 +1115,7 @@ class MainActivity : AppCompatActivity() {
         autoHandler.removeCallbacksAndMessages(null)
         autoLastFingerprint = null
         autoUnchanged = 0
+        autoLoadMoreClicks = 0
         if (!on) autoLoadPending = false
         findViewById<Button>(R.id.btn_autoswipe).text = if (on) "Stop" else "Start"
         if (on) {
@@ -1133,15 +1137,30 @@ class MainActivity : AppCompatActivity() {
         }
         if (fp != null && fp != autoLastFingerprint) {
             autoUnchanged = 0
+            autoLoadMoreClicks = 0
             autoLastFingerprint = fp
             return
         }
         autoUnchanged++
         val limit = AppSettings.autoswipeStopAfter(this)
-        if (limit in 1..autoUnchanged) {
+        if (limit !in 1..autoUnchanged) return
+        fun stop() {
             setAutoswipe(false)
             status.text = "Autoswiper stopped: nothing changed after $limit swipe${if (limit == 1) "" else "s"}"
             Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
+        }
+        // Up/down: the end of a list often has a "Load more" button. Click it and try again,
+        // at most a few times in a row if clicking it doesn't bring anything new.
+        if (!AppSettings.autoswipeVertical(this) || autoLoadMoreClicks >= MAX_LOAD_MORE_CLICKS) { stop(); return }
+        autoHandler.removeCallbacksAndMessages(null) // hold the next round until we know
+        webView.evaluateJavascript(loadMoreScript) { raw ->
+            val clicked = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull().orEmpty()
+            if (!autoRunning) return@evaluateJavascript
+            if (clicked.isBlank()) { stop(); return@evaluateJavascript }
+            autoLoadMoreClicks++
+            autoUnchanged = 0
+            status.text = "Autoswiper: clicked “$clicked”, trying again"
+            autoHandler.postDelayed(::autoStep, AppSettings.autoswipeDelayMs(this) + 1000)
         }
     }
 
@@ -1272,6 +1291,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val MAX_LOAD_MORE_CLICKS = 3
         const val EXTRA_SCRAPE_CHROME = "scrape_chrome"
         private const val SWIPE_MS = 280L
         private val URL_REGEX = Regex("""https?://\S+""")
