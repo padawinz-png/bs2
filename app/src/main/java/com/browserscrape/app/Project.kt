@@ -22,6 +22,8 @@ data class Project(
     val filterWords: List<String> = emptyList(),
     /** Video file names containing any of these (case ignored, * = anything) are hidden in the Video tab. */
     val videoNameFilters: List<String> = emptyList(),
+    /** Every Load fills both the Images and the Video list, whichever tab is open. */
+    val loadImagesAndVideos: Boolean = false,
     /** Class names saved with the pick tool's "Folder name" button, e.g. "post-title text-lg". */
     val folderNameClasses: List<String> = emptyList(),
     /** Which of those sets the folder name automatically on each load, or null for none. */
@@ -41,6 +43,7 @@ data class Project(
         .put("blockedImages", JSONArray(blockedImages.toList()))
         .put("filterWords", JSONArray(filterWords))
         .put("videoNameFilters", JSONArray(videoNameFilters))
+        .put("loadImagesAndVideos", loadImagesAndVideos)
         .put("folderNameClasses", JSONArray(folderNameClasses))
         .put("folderNameClass", folderNameClass ?: JSONObject.NULL)
         .put("blockedAreas", JSONArray().apply {
@@ -79,6 +82,7 @@ data class Project(
             folderNameClasses = o.optJSONArray("folderNameClasses")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             folderNameClass = o.optString("folderNameClass").takeIf { it.isNotEmpty() && it != "null" },
             filterWords = o.optJSONArray("filterWords")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+            loadImagesAndVideos = o.optBoolean("loadImagesAndVideos"),
             videoNameFilters = o.optJSONArray("videoNameFilters")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
             minBytes = o.optLong("minBytes"),
             minPixels = o.optLong("minPixels"),

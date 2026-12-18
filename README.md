@@ -66,7 +66,11 @@ On the Images tab, tick images (or use the select-all icon) and tap the download
 
 ## Autoswiper
 
-Left of the top **Load** button: **‹ Start ›**. The arrows only set the direction (the highlighted arrow is the current one); they don't swipe. **Start** repeats: swipe (like a finger swipe, for sites with a swipeable gallery), wait, Load, swipe again, until you tap **Stop**. Each Load adds to the tab that is open: new images on the Images tab, new videos on the Video tab. Set the wait under Settings › Browser › Autoswiper delay. It also stops by itself after a number of swipes in a row where nothing changed (same page address, folder name, images and videos); choose how many under Settings › Browser › Stop autoswiper when nothing changes (default 5, or Never).
+Left of the top **Load** button: **‹ Start ›**. The arrows only set the direction (the highlighted arrow is the current one); they don't swipe. **Start** repeats: swipe (like a finger swipe, for sites with a swipeable gallery), wait, Load, swipe again, until you tap **Stop**. Each Load adds to the tab that is open: new images on the Images tab, new videos on the Video tab. Set the wait under Settings › Browser › Autoswiper delay. **Settings › Browser › Autoswiper direction** switches between left/right and up/down swipes (for feeds you scroll vertically); with up/down the arrows point up (previous) and down (next). It also stops by itself after a number of swipes in a row where nothing changed (same page address, folder name, images and videos); choose how many under Settings › Browser › Stop autoswiper when nothing changes (default 5, or Never).
+
+## Load images and videos together
+
+A switch in the project editor. When on, every Load (top Load, the Images and Video tabs' Load, and the autoswiper) adds new images and new videos at once, whichever tab is open. In X and Instagram projects the videos go to their X or Instagram video list.
 
 ## Pick tool
 

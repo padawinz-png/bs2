@@ -25,6 +25,8 @@ object AppSettings {
         prefs(context).getString("autoswipe_stop_after", "5")?.toIntOrNull() ?: 5
     /** Default list order for Images and video lists: a Sort name, e.g. SIZE_DESC. */
     fun defaultSort(context: Context): String = prefs(context).getString("default_sort", "SIZE_DESC") ?: "SIZE_DESC"
+    /** Autoswiper swipes up/down instead of left/right. */
+    fun autoswipeVertical(context: Context) = prefs(context).getString("autoswipe_axis", "horizontal") == "vertical"
     fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
     fun h6Enabled(context: Context) = prefs(context).getBoolean(H6_ENABLED, true)
 

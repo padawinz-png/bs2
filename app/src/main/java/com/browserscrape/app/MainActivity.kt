@@ -403,6 +403,7 @@ class MainActivity : AppCompatActivity() {
     /** Re-reads Settings: which tabs, the selector field and the H6 buttons are shown. */
     private fun applySettings() {
         applyDefaultSort()
+        setSwipeDirection(autoNext) // arrow orientation follows the swipe direction setting
         if (panel == Panel.FULL) { applyTabs(); return }
         h6Row.visibility = if (AppSettings.h6Enabled(this)) View.VISIBLE else View.GONE
         selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
@@ -991,11 +992,19 @@ class MainActivity : AppCompatActivity() {
             result = res
             exportButton.isEnabled = true
             val effective = effectiveTab()
+            if (merging && project.loadImagesAndVideos && !addSimilar) {
+                // Project setting: every Load fills both the Images and the Video list.
+                val before = imageAdapter.itemCount
+                imageAdapter.merge(res.imageList(), res.url)
+                val newImages = (imageAdapter.itemCount - before).coerceAtLeast(0)
+                loadProjectVideos(res)
+                status.text = "$newImages new images · ${status.text}"
+                render()
+                return@onSuccess
+            }
             if (merging && effective == ScrapeResult.Tab.VIDEO) {
                 // Load on the Video tab collects videos only; the Images tab keeps its list.
-                videoAdapter.referer = res.url
-                val added = videoAdapter.merge(res.videoList())
-                status.text = "Found ${res.videoList().size} videos, $added new"
+                loadProjectVideos(res)
                 render()
                 return@onSuccess
             }
@@ -1035,6 +1044,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Adds the page's videos to this project's video list: X, Instagram or plain .mp4. */
+    private fun loadProjectVideos(res: ScrapeResult) {
+        when {
+            project.isX -> xVideos.load(res)
+            project.isInstagram -> igVideos.load(res)
+            else -> {
+                videoAdapter.referer = res.url
+                val added = videoAdapter.merge(res.videoList())
+                status.text = "Found ${res.videoList().size} videos, $added new"
+            }
+        }
+    }
+
     // ---- Autoswiper ----
 
     private fun setUpAutoswiper() {
@@ -1056,6 +1078,10 @@ class MainActivity : AppCompatActivity() {
         }
         tint(R.id.btn_swipe_prev, !next)
         tint(R.id.btn_swipe_next, next)
+        // Vertical swiping: the arrows point up (previous) and down (next).
+        val rot = if (AppSettings.autoswipeVertical(this)) 90f else 0f
+        findViewById<View>(R.id.btn_swipe_prev).rotation = rot
+        findViewById<View>(R.id.btn_swipe_next).rotation = rot
     }
 
     private fun setAutoswipe(on: Boolean) {
@@ -1117,11 +1143,15 @@ class MainActivity : AppCompatActivity() {
     private fun swipePage(next: Boolean) {
         val w = webView.width.toFloat(); val h = webView.height.toFloat()
         if (w < 50 || h < 50) return
-        val y = h / 2
-        val fromX = if (next) w * 0.85f else w * 0.15f
-        val toX = if (next) w * 0.15f else w * 0.85f
+        // Vertical (Settings): "next" is a finger swipe up, which moves to the content below.
+        val vertical = AppSettings.autoswipeVertical(this)
+        val size = if (vertical) h else w
+        val fromX = if (next) size * 0.85f else size * 0.15f
+        val toX = if (next) size * 0.15f else size * 0.85f
         val down = android.os.SystemClock.uptimeMillis()
-        fun send(action: Int, x: Float) {
+        fun send(action: Int, pos: Float) {
+            val x = if (vertical) w / 2 else pos
+            val y = if (vertical) pos else h / 2
             val ev = android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
             ev.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
             webView.dispatchTouchEvent(ev)

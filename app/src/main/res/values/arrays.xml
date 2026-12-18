@@ -44,6 +44,15 @@
         <item>50</item>
     </string-array>
 
+    <string-array name="autoswipe_axis_labels">
+        <item>Left and right</item>
+        <item>Up and down</item>
+    </string-array>
+    <string-array name="autoswipe_axis_values">
+        <item>horizontal</item>
+        <item>vertical</item>
+    </string-array>
+
     <!-- Default order for the Images and Video lists. Values are ImageAdapter/VideoAdapter Sort names. -->
     <string-array name="default_sort_labels">
         <item>File size: largest first</item>
