@@ -135,6 +135,9 @@ class MainActivity : AppCompatActivity() {
         h6Row = findViewById(R.id.h6_row)
         imageList = findViewById(R.id.image_list)
 
+        // A fresh start of the app opens the Default project.
+        if (savedInstanceState == null) ProjectStore.all(this).firstOrNull { it.name.equals("Default", ignoreCase = true) }
+            ?.let { ProjectStore.setActive(this, it.id) }
         BrowserSpoof.configure(webView, AppSettings.spoofChrome(this), ProjectStore.active(this).useDesktopSite)
         scraper = WebScraper(webView) { msg -> status.text = msg }
         installSocialVideoFinders()
