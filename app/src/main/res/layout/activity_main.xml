@@ -460,6 +460,15 @@
                     android:tooltipText="Download selected"
                     app:icon="@drawable/ic_download" />
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_user_selected"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Set username of selected"
+                    android:enabled="false"
+                    android:tooltipText="Set username of selected"
+                    app:icon="@drawable/ic_person" />
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_block_selected"
                     style="@style/Widget.Material3.Button.IconButton"
                     android:layout_width="wrap_content"

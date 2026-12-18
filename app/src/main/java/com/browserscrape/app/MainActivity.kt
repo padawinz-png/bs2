@@ -242,6 +242,39 @@ class MainActivity : AppCompatActivity() {
         popup.show()
     }
 
+    /**
+     * Picks a username from the project's Users list (or a new one) for [count] ticked items; they're
+     * then downloaded into that user's folder and named after it.
+     */
+    private fun chooseUsername(kind: String, count: Int, onChosen: (String) -> Unit) {
+        val users = DownloadCounter.users(this, project.id, project.defaultFolderName).sortedBy { it.name.lowercase() }
+        val labels = (listOf("+  New username…") + users.map { it.name }).toTypedArray()
+        val what = "$count $kind${if (count == 1) "" else "s"}"
+        fun done(name: String) {
+            onChosen(name)
+            Toast.makeText(this, "$what will be saved as $name", Toast.LENGTH_SHORT).show()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Username for $what")
+            .setItems(labels) { _, which ->
+                if (which > 0) { done(users[which - 1].name); return@setItems }
+                val input = android.widget.EditText(this).apply { hint = "Username"; setSingleLine() }
+                val pad = (20 * resources.displayMetrics.density).toInt()
+                val box = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("New username")
+                    .setView(box)
+                    .setPositiveButton("OK") { _, _ ->
+                        val name = Project.safeFolder(input.text.toString().replace(Regex("\\s+"), " ").trim().take(100)).trim()
+                        if (name.isNotBlank()) { DownloadCounter.addUser(this, project.id, name); done(name) }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun linkPageToUser() {
         val url = webView.url?.takeIf { it.isNotBlank() } ?: return
         val users = DownloadCounter.users(this, project.id, project.defaultFolderName).sortedBy { it.name.lowercase() }
@@ -612,6 +645,10 @@ class MainActivity : AppCompatActivity() {
         selectAllButton.setOnClickListener { imageAdapter.selectAll(!imageAdapter.allVisibleSelected) }
         downloadSelectedButton.setOnClickListener { downloadImages(imageAdapter.selected) }
         findViewById<Button>(R.id.btn_remove_selected).setOnClickListener { imageAdapter.removeSelected() }
+        findViewById<Button>(R.id.btn_user_selected).setOnClickListener {
+            val list = imageAdapter.selected
+            if (list.isNotEmpty()) chooseUsername("image", list.size) { imageAdapter.setFolder(list, it) }
+        }
         findViewById<Button>(R.id.btn_block_selected).setOnClickListener {
             val srcs = imageAdapter.selected.map { it.src }
             if (srcs.isEmpty()) return@setOnClickListener
@@ -734,6 +771,10 @@ class MainActivity : AppCompatActivity() {
             button(R.id.btn_select_all_videos).setOnClickListener { adapter.selectAll(!adapter.allSelected) }
             button(R.id.btn_download_selected_videos).setOnClickListener { download(adapter.selected) }
             button(R.id.btn_remove_selected_videos).setOnClickListener { adapter.removeSelected() }
+            button(R.id.btn_user_selected_videos).setOnClickListener {
+                val list = adapter.selected
+                if (list.isNotEmpty()) chooseUsername("video", list.size) { adapter.setFolder(list, it) }
+            }
             updateHeader()
         }
 
@@ -758,6 +799,7 @@ class MainActivity : AppCompatActivity() {
             setSelectAllIcon(button(R.id.btn_select_all_videos) as com.google.android.material.button.MaterialButton, adapter.allSelected)
             button(R.id.btn_download_selected_videos).isEnabled = n > 0
             button(R.id.btn_remove_selected_videos).isEnabled = n > 0
+            button(R.id.btn_user_selected_videos).isEnabled = n > 0
             panel.findViewById<TextView>(R.id.video_selected_count).text = if (n > 0) "$n selected" else ""
         }
 
@@ -858,6 +900,7 @@ class MainActivity : AppCompatActivity() {
         val n = imageAdapter.selected.size
         downloadSelectedButton.isEnabled = n > 0
         findViewById<View>(R.id.btn_remove_selected).isEnabled = n > 0
+        findViewById<View>(R.id.btn_user_selected).isEnabled = n > 0
         findViewById<View>(R.id.btn_block_selected).isEnabled = n > 0
         setSelectAllIcon(selectAllButton, imageAdapter.allVisibleSelected)
         findViewById<TextView>(R.id.image_selected_count).text = if (n > 0) "$n selected" else ""

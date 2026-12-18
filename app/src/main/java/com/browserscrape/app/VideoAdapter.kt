@@ -134,6 +134,12 @@ class VideoAdapter(
     /** Folder for a video, looked up by its address (as the downloader asks). */
     fun folderOf(src: String): String? = folderBySrc[all.firstOrNull { it.src == src }?.key ?: src]
 
+    /** Gives these videos [name] as their username/folder, replacing what they had. */
+    fun setFolder(list: List<Video>, name: String) {
+        list.forEach { folderBySrc[it.key] = name }
+        notifyDataSetChanged()
+    }
+
     /** File name to save a video as, or null to use the address's own name. */
     fun nameOf(src: String): String? = all.firstOrNull { it.src == src }?.name
 
