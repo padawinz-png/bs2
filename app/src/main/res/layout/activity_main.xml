@@ -68,12 +68,14 @@
             android:contentDescription="Refresh the page"
             android:src="@drawable/ic_refresh"
             app:tint="?attr/colorOnSurfaceVariant" />
-        <Button
-            android:id="@+id/btn_top_load"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Load" />
+        <ImageButton
+            android:id="@+id/btn_link_page"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Link this page to a username"
+            android:src="@drawable/ic_link"
+            app:tint="?attr/colorOnSurfaceVariant" />
         <ImageButton
             android:id="@+id/btn_pick"
             android:layout_width="48dp"
@@ -334,6 +336,20 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             app:tabMode="scrollable" />
+        <!-- Shown only while the bottom panel is folded down to the tab row, right after the last tab. -->
+        <Button
+            android:id="@+id/btn_tab_load"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="Load"
+            android:visibility="gone" />
+        <Space
+            android:id="@+id/tab_row_spacer"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="0" />
         <ImageButton
             android:id="@+id/btn_autoswipe"
             android:layout_width="44dp"

@@ -159,7 +159,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="When on, every Load button (top, Images, Video and the autoswiper) adds new images and new videos at the same time."
+                android:text="When on, every Load button (tab row, Images, Video and the autoswiper) adds new images and new videos at the same time."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
 
             <TextView

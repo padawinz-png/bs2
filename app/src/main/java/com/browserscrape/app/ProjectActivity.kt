@@ -177,6 +177,7 @@ class ProjectActivity : AppCompatActivity() {
                 list.addView(line("Connected to $others · saves as $homeLabel",
                     com.google.android.material.R.style.TextAppearance_Material3_BodySmall))
             }
+            u.page?.let { list.addView(line("Linked page: $it", com.google.android.material.R.style.TextAppearance_Material3_BodySmall)) }
             val row = com.google.android.material.chip.ChipGroup(this)
             fun button(text: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
                 this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
@@ -186,6 +187,18 @@ class ProjectActivity : AppCompatActivity() {
                 layoutParams = android.view.ViewGroup.MarginLayoutParams(
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
                 )
+            }
+            u.page?.let { url ->
+                row.addView(button("Open") {
+                    save()
+                    ProjectStore.setActive(this, project.id)
+                    PendingPage.url = url
+                    finish()
+                })
+                row.addView(button("Unlink page") {
+                    DownloadCounter.setPage(this, project.id, u.name, null)
+                    showUsers()
+                })
             }
             row.addView(button("Connect") { connectUser(u) })
             if (home != null) row.addView(button("Folder name") { chooseFolderName(u) })

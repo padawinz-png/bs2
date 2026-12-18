@@ -70,6 +70,17 @@ object DownloadCounter {
         return true
     }
 
+    /** Links a page address to a username (added to the project if it isn't there yet), for quick access. */
+    @Synchronized
+    fun setPage(c: Context, projectId: String, name: String, url: String?) {
+        val o = load(c, projectId)
+        val existed = userEntry(o, name, create = false) != null
+        val u = userEntry(o, name, create = true)!!
+        if (!existed) u.put("addedAt", System.currentTimeMillis())
+        if (url.isNullOrBlank()) u.remove("page") else u.put("page", url)
+        store(c, projectId, o)
+    }
+
     /** Removes a username from the project's list (its files are left alone). */
     @Synchronized
     fun deleteUser(c: Context, projectId: String, name: String) {
@@ -85,7 +96,7 @@ object DownloadCounter {
     }
 
     /** [images] is -1 for names downloaded before counts were kept. [lastAt] is when it was added if nothing was downloaded. */
-    data class User(val name: String, val images: Int, val videos: Int, val lastAt: Long) {
+    data class User(val name: String, val images: Int, val videos: Int, val lastAt: Long, val page: String? = null) {
         val hasFiles get() = images != 0 || videos != 0
     }
 
@@ -99,7 +110,8 @@ object DownloadCounter {
         o.optJSONObject("users")?.let { users ->
             users.keys().forEach { name ->
                 val u = users.optJSONObject(name) ?: return@forEach
-                out[name.lowercase()] = User(name, u.optInt("images"), u.optInt("videos"), u.optLong("lastAt").takeIf { it > 0 } ?: u.optLong("addedAt"))
+                out[name.lowercase()] = User(name, u.optInt("images"), u.optInt("videos"), u.optLong("lastAt").takeIf { it > 0 } ?: u.optLong("addedAt"),
+                    u.optString("page").takeIf { it.isNotBlank() })
             }
         }
         o.optJSONObject("last")?.keys()?.forEach { key ->
@@ -117,4 +129,9 @@ object DownloadCounter {
     }
 
     private fun key(model: String, video: Boolean) = model.lowercase() + "|" + if (video) "videos" else "images"
+}
+
+/** A linked page chosen with Open in the project editor's Users tab, opened by the main screen when it comes back. */
+object PendingPage {
+    @Volatile var url: String? = null
 }

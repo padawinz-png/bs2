@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
@@ -151,7 +152,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_expand).setOnClickListener {
             setPanel(if (panel == Panel.TALL) Panel.NORMAL else Panel.TALL)
         }
-        findViewById<View>(R.id.btn_top_load).setOnClickListener { loadImages() }
+        findViewById<View>(R.id.btn_tab_load).setOnClickListener { loadImages() }
+        findViewById<View>(R.id.btn_link_page).setOnClickListener { showLinkMenu(it) }
+        tabs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitTabRow() }
+        tabs.getChildAt(0)?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitTabRow() }
         findViewById<View>(R.id.btn_refresh).setOnClickListener {
             if (scraper.currentUrl == null && webView.url.isNullOrBlank()) return@setOnClickListener
             if (autoRunning) setAutoswipe(false)
@@ -216,6 +220,60 @@ class MainActivity : AppCompatActivity() {
         applySettings()
         reloadProject()
         runPendingRename()
+        PendingPage.url?.let { url -> PendingPage.url = null; urlInput.setText(url); startScrape(url) }
+    }
+
+    // ---- Linked pages ----
+
+    /** The link icon: link the open page to a username in the project, or open a page linked before. */
+    private fun showLinkMenu(anchor: View) {
+        val linked = DownloadCounter.users(this, project.id, project.defaultFolderName).filter { it.page != null }.sortedBy { it.name.lowercase() }
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, -1, 0, "Link this page to a username…").isEnabled = !webView.url.isNullOrBlank()
+        linked.forEachIndexed { i, u -> popup.menu.add(1, i, i + 1, "↗  ${u.name}") }
+        if (linked.isEmpty()) popup.menu.add(1, -2, 1, "No linked pages yet").isEnabled = false
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                -1 -> linkPageToUser()
+                in linked.indices -> linked[item.itemId].page?.let { url -> urlInput.setText(url); startScrape(url) }
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun linkPageToUser() {
+        val url = webView.url?.takeIf { it.isNotBlank() } ?: return
+        val users = DownloadCounter.users(this, project.id, project.defaultFolderName).sortedBy { it.name.lowercase() }
+        val labels = (listOf("+  New username…") + users.map { if (it.page != null) "${it.name}  🔗" else it.name }).toTypedArray()
+        fun link(name: String) {
+            DownloadCounter.setPage(this, project.id, name, url)
+            Toast.makeText(this, "Linked this page to $name. Open it from the link icon.", Toast.LENGTH_LONG).show()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Link this page to…")
+            .setItems(labels) { _, which ->
+                if (which > 0) { link(users[which - 1].name); return@setItems }
+                val input = android.widget.EditText(this).apply {
+                    hint = "Username"
+                    setSingleLine()
+                    setText(currentFolderName.orEmpty())
+                    selectAll()
+                }
+                val pad = (20 * resources.displayMetrics.density).toInt()
+                val box = android.widget.FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("New username")
+                    .setView(box)
+                    .setPositiveButton("Link") { _, _ ->
+                        val name = Project.safeFolder(input.text.toString().replace(Regex("\\s+"), " ").trim().take(100)).trim()
+                        if (name.isNotBlank()) link(name)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     /** Moves and renames connected users' folders chosen in the project editor, with the top progress bar. */
@@ -315,6 +373,8 @@ class MainActivity : AppCompatActivity() {
             )
         }
         tint(R.id.btn_collapse, p == Panel.MIN)
+        findViewById<View>(R.id.btn_tab_load).visibility = if (p == Panel.MIN) View.VISIBLE else View.GONE
+        fitTabRow()
         tint(R.id.btn_expand, p == Panel.TALL)
         tint(R.id.btn_fullscreen, p == Panel.FULL)
         findViewById<android.widget.ImageButton>(R.id.btn_fullscreen).apply {
@@ -330,6 +390,39 @@ class MainActivity : AppCompatActivity() {
             applySettings()
             applyProjectMode()
         }
+    }
+
+    /**
+     * With the Load button showing in the tab row, the tabs take only the width they need so the
+     * button sits right after the last tab; if they don't all fit, the tabs scroll and Load stays
+     * at the end of the space they get.
+     */
+    private fun fitTabRow() {
+        val load = findViewById<View>(R.id.btn_tab_load)
+        val spacer = findViewById<View>(R.id.tab_row_spacer)
+        val tabParams = tabs.layoutParams as LinearLayout.LayoutParams
+        val spacerParams = spacer.layoutParams as LinearLayout.LayoutParams
+        var width = 0
+        var tight = false
+        val strip = tabs.getChildAt(0)
+        val row = tabs.parent as ViewGroup
+        if (load.visibility == View.VISIBLE && strip != null && row.width > 0) {
+            var others = 0
+            for (i in 0 until row.childCount) {
+                val c = row.getChildAt(i)
+                if (c === tabs || c === spacer || c.visibility == View.GONE) continue
+                val lp = c.layoutParams as ViewGroup.MarginLayoutParams
+                others += c.width + lp.leftMargin + lp.rightMargin
+            }
+            val room = row.width - row.paddingLeft - row.paddingRight - others
+            if (strip.width in 1..room) { width = strip.width; tight = true }
+        }
+        val tabWeight = if (tight) 0f else 1f
+        val spacerWeight = if (tight) 1f else 0f
+        if (tabParams.width == width && tabParams.weight == tabWeight && spacerParams.weight == spacerWeight) return
+        tabParams.width = width; tabParams.weight = tabWeight
+        spacerParams.weight = spacerWeight
+        tabs.post { tabs.layoutParams = tabParams; spacer.layoutParams = spacerParams }
     }
 
     /**
@@ -767,8 +860,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Runs a download batch with a progress bar in the top row, in place of the autoswiper and
-     * Load buttons (which come back when it's done). Tap ✕ to cancel.
+     * Runs a download batch with a progress bar in the top row, in place of the refresh
+     * button (which come back when it's done). Tap ✕ to cancel.
      */
     private fun startDownload(items: List<ImageDownloader.Item>, referer: String, video: Boolean) {
         if (items.isEmpty()) return
@@ -805,9 +898,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showDownloadBar(on: Boolean) {
         findViewById<View>(R.id.download_bar).visibility = if (on) View.VISIBLE else View.GONE
-        listOf(R.id.btn_refresh, R.id.btn_top_load).forEach {
-            findViewById<View>(it).visibility = if (on) View.GONE else View.VISIBLE
-        }
+        findViewById<View>(R.id.btn_refresh).visibility = if (on) View.GONE else View.VISIBLE
     }
 
     // ---- Pick tool ----
