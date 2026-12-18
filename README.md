@@ -69,7 +69,15 @@ How downloads are saved:
 
 ## Autoswiper
 
-Left of the top **Load** button: **‹ Start ›**. The arrows only set the direction (the highlighted arrow is the current one); they don't swipe. **Start** repeats: swipe (like a finger swipe, for sites with a swipeable gallery), wait, Load, swipe again, until you tap **Stop**. Each Load adds to the tab that is open: new images on the Images tab, new videos on the Video tab. Set the wait under Settings › Browser › Autoswiper delay. **Settings › Browser › Autoswiper direction** switches between left/right and up/down swipes (for feeds you scroll vertically); with up/down the arrows point up (previous) and down (next). In up/down mode, when the "nothing changed" limit is reached, the autoswiper first looks for a visible **Load** / **Load more** (or Show/See/View more) button, clicks it, resets the count and keeps going; it stops only when there's no such button, or after 3 clicks in a row that brought nothing new. It also stops by itself after a number of swipes in a row where nothing changed (same page address, username, images and videos); choose how many under Settings › Browser › Stop autoswiper when nothing changes (default 5, or Never).
+**Autoswiper:** the ⏩ icon in the bottom row (next to the tabs). Tapping it opens a prompt to choose:
+- **Direction:** Left, Right, Up or Down. Right and Down move on to the next item; Left and Up go back.
+- **Time between swipes:** from 0.2 seconds to 10 seconds.
+- **Stop when nothing changes:** after 1 to 50 swipes in a row with no change, or Never.
+- **Load between swipes:** on loads the page after every swipe and adds the new images or videos to the open tab. Off only swipes, and checks for changes by looking at the address, scroll position and images on screen.
+
+Then press **Start**. While it runs the icon becomes ■; tap it to stop. Your last choices are remembered. Swipes work like a real finger swipe, so sites with swipeable galleries respond to them. With Up or Down, when the "nothing changed" limit is reached, the autoswiper first looks for a visible **Load** or **Load more** button (also Show, See or View more). It clicks it, resets the count and keeps going. It stops only when there's no such button, or after 3 clicks in a row that brought nothing new. The autoswiper options are no longer in Settings.
+
+**Refresh:** the ↻ icon in the top row reloads the page. Rotating the screen keeps the page open.
 
 ## Load images and videos together
 

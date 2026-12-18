@@ -27,8 +27,20 @@ object AppSettings {
         prefs(context).getString("autoswipe_stop_after", "5")?.toIntOrNull() ?: 5
     /** Default list order for Images and video lists: a Sort name, e.g. SIZE_DESC. */
     fun defaultSort(context: Context): String = prefs(context).getString("default_sort", "SIZE_DESC") ?: "SIZE_DESC"
-    /** Autoswiper swipes up/down instead of left/right. */
+    /** Autoswiper swipes up/down instead of left/right (last choice in the start prompt). */
     fun autoswipeVertical(context: Context) = prefs(context).getString("autoswipe_axis", "horizontal") == "vertical"
+    /** Autoswiper goes right/down (true) or left/up (false). */
+    fun autoswipeForward(context: Context) = prefs(context).getBoolean("autoswipe_forward", true)
+    /** Autoswiper loads after each swipe. */
+    fun autoswipeLoad(context: Context) = prefs(context).getBoolean("autoswipe_load", true)
+    fun saveAutoswipe(context: Context, vertical: Boolean, forward: Boolean, delayMs: Long, load: Boolean, stopAfter: Int) =
+        prefs(context).edit()
+            .putString("autoswipe_stop_after", stopAfter.toString())
+            .putString("autoswipe_axis", if (vertical) "vertical" else "horizontal")
+            .putBoolean("autoswipe_forward", forward)
+            .putString("autoswipe_delay", delayMs.toString())
+            .putBoolean("autoswipe_load", load)
+            .apply()
     fun spoofChrome(context: Context) = prefs(context).getBoolean("spoof_chrome", true)
     /** The H6 title collector was removed on request; kept as a switch that is always off. */
     @Suppress("UNUSED_PARAMETER")

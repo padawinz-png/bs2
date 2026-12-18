@@ -9,30 +9,6 @@
             app:title="Identify as Google Chrome"
             app:summary="Sites see Chrome 159 for Android instead of an app's built-in browser. Restart the app after changing." />
         <ListPreference
-            app:key="autoswipe_delay"
-            app:defaultValue="1500"
-            app:entries="@array/autoswipe_delay_labels"
-            app:entryValues="@array/autoswipe_delay_values"
-            app:iconSpaceReserved="false"
-            app:title="Autoswiper delay"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
-            app:key="autoswipe_axis"
-            app:defaultValue="horizontal"
-            app:entries="@array/autoswipe_axis_labels"
-            app:entryValues="@array/autoswipe_axis_values"
-            app:iconSpaceReserved="false"
-            app:title="Autoswiper direction"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
-            app:key="autoswipe_stop_after"
-            app:defaultValue="5"
-            app:entries="@array/autoswipe_stop_labels"
-            app:entryValues="@array/autoswipe_stop_values"
-            app:iconSpaceReserved="false"
-            app:title="Stop autoswiper when nothing changes"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
             app:key="default_sort"
             app:defaultValue="SIZE_DESC"
             app:entries="@array/default_sort_labels"

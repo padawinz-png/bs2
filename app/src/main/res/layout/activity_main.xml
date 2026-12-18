@@ -61,29 +61,13 @@
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
         <ImageButton
-            android:id="@+id/btn_swipe_prev"
-            android:layout_width="32dp"
+            android:id="@+id/btn_refresh"
+            android:layout_width="44dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Swipe to the previous item"
-            android:src="@drawable/ic_chevron_left"
+            android:contentDescription="Refresh the page"
+            android:src="@drawable/ic_refresh"
             app:tint="?attr/colorOnSurfaceVariant" />
-        <Button
-            android:id="@+id/btn_autoswipe"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:paddingHorizontal="6dp"
-            android:text="Start" />
-        <ImageButton
-            android:id="@+id/btn_swipe_next"
-            android:layout_width="32dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Swipe to the next item"
-            android:src="@drawable/ic_chevron_right"
-            app:tint="?attr/colorPrimary" />
         <Button
             android:id="@+id/btn_top_load"
             style="@style/Widget.Material3.Button.TonalButton"
@@ -350,6 +334,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             app:tabMode="scrollable" />
+        <ImageButton
+            android:id="@+id/btn_autoswipe"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Autoswiper"
+            android:src="@drawable/ic_autoswipe"
+            app:tint="?attr/colorOnSurfaceVariant" />
         <ImageButton
             android:id="@+id/btn_collapse"
             android:layout_width="40dp"

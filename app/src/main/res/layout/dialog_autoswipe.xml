@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Direction"
+        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+    <RadioGroup
+        android:id="@+id/auto_direction"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <RadioButton android:id="@+id/auto_left" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="← Left" />
+        <RadioButton android:id="@+id/auto_right" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Right →" />
+    </RadioGroup>
+    <RadioGroup
+        android:id="@+id/auto_direction_v"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <RadioButton android:id="@+id/auto_up" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="↑ Up" />
+        <RadioButton android:id="@+id/auto_down" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="↓ Down" />
+    </RadioGroup>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Time between swipes"
+        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+    <Spinner
+        android:id="@+id/auto_speed"
+        android:layout_width="match_parent"
+        android:layout_height="48dp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Stop when nothing changes"
+        android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+    <Spinner
+        android:id="@+id/auto_stop"
+        android:layout_width="match_parent"
+        android:layout_height="48dp" />
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/auto_load"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Load between swipes" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="On: adds new images or videos to the open tab after each swipe. Off: only swipes."
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+</LinearLayout>

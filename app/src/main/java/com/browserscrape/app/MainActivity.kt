@@ -79,6 +79,10 @@ class MainActivity : AppCompatActivity() {
     private val swipeHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var autoRunning = false
     private var autoNext = true
+    /** The autoswiper's choices from its start prompt. */
+    private var autoVertical = false
+    private var autoDelayMs = 1500L
+    private var autoLoadBetween = true
     private var autoLoadPending = false
     /** What the last autoswiper Load saw, and how many Loads in a row saw the same thing. */
     private var autoLastFingerprint: Int? = null
@@ -147,6 +151,11 @@ class MainActivity : AppCompatActivity() {
             setPanel(if (panel == Panel.TALL) Panel.NORMAL else Panel.TALL)
         }
         findViewById<View>(R.id.btn_top_load).setOnClickListener { loadImages() }
+        findViewById<View>(R.id.btn_refresh).setOnClickListener {
+            if (scraper.currentUrl == null && webView.url.isNullOrBlank()) return@setOnClickListener
+            if (autoRunning) setAutoswipe(false)
+            webView.reload()
+        }
         findViewById<View>(R.id.btn_cancel_download).setOnClickListener { downloader.cancel() }
         setUpAutoswiper()
         findViewById<View>(R.id.btn_fullscreen).setOnClickListener {
@@ -255,6 +264,12 @@ class MainActivity : AppCompatActivity() {
 
     /** How much room the bottom panel (tabs and results) gets. */
     private enum class Panel { MIN, NORMAL, TALL, FULL }
+
+    /** Rotation keeps this activity (and its page) alive; just re-split the screen for the new size. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        webView.post { layoutPanels(); webView.requestLayout(); webView.invalidate() }
+    }
 
     private fun setPanel(p: Panel) {
         panel = p
@@ -411,7 +426,6 @@ class MainActivity : AppCompatActivity() {
     /** Re-reads Settings: which tabs, the selector field and the H6 buttons are shown. */
     private fun applySettings() {
         applyDefaultSort()
-        setSwipeDirection(autoNext) // arrow orientation follows the swipe direction setting
         if (panel == Panel.FULL) { applyTabs(); return }
         h6Row.visibility = if (AppSettings.h6Enabled(this)) View.VISIBLE else View.GONE
         selectorLayout.visibility = if (!projectMode && AppSettings.showSelector(this)) View.VISIBLE else View.GONE
@@ -751,7 +765,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showDownloadBar(on: Boolean) {
         findViewById<View>(R.id.download_bar).visibility = if (on) View.VISIBLE else View.GONE
-        listOf(R.id.btn_swipe_prev, R.id.btn_autoswipe, R.id.btn_swipe_next, R.id.btn_top_load).forEach {
+        listOf(R.id.btn_refresh, R.id.btn_top_load).forEach {
             findViewById<View>(it).visibility = if (on) View.GONE else View.VISIBLE
         }
     }
@@ -1149,28 +1163,50 @@ class MainActivity : AppCompatActivity() {
     // ---- Autoswiper ----
 
     private fun setUpAutoswiper() {
-        // The arrows only choose the direction; swiping happens after Start.
-        findViewById<View>(R.id.btn_swipe_prev).setOnClickListener { setSwipeDirection(next = false) }
-        findViewById<View>(R.id.btn_swipe_next).setOnClickListener { setSwipeDirection(next = true) }
-        findViewById<Button>(R.id.btn_autoswipe).setOnClickListener { setAutoswipe(!autoRunning) }
+        // Bottom-row icon: tap to choose direction, speed and loading, then start; tap again to stop.
+        findViewById<View>(R.id.btn_autoswipe).setOnClickListener {
+            if (autoRunning) setAutoswipe(false) else showAutoswipePrompt()
+        }
     }
 
-    /** The highlighted arrow is the direction the autoswiper goes. */
-    private fun setSwipeDirection(next: Boolean) {
-        autoNext = next
-        fun tint(id: Int, on: Boolean) {
-            findViewById<android.widget.ImageButton>(id).imageTintList = android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(
-                    webView, if (on) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
-                )
-            )
+    private fun showAutoswipePrompt() {
+        if (scraper.currentUrl == null) {
+            Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
+            return
         }
-        tint(R.id.btn_swipe_prev, !next)
-        tint(R.id.btn_swipe_next, next)
-        // Vertical swiping: the arrows point up (previous) and down (next).
-        val rot = if (AppSettings.autoswipeVertical(this)) 90f else 0f
-        findViewById<View>(R.id.btn_swipe_prev).rotation = rot
-        findViewById<View>(R.id.btn_swipe_next).rotation = rot
+        val view = layoutInflater.inflate(R.layout.dialog_autoswipe, null)
+        val horizontal = view.findViewById<android.widget.RadioGroup>(R.id.auto_direction)
+        val vertical = view.findViewById<android.widget.RadioGroup>(R.id.auto_direction_v)
+        // Two rows of radio buttons act as one group.
+        horizontal.setOnCheckedChangeListener { _, id -> if (id != -1) vertical.clearCheck() }
+        vertical.setOnCheckedChangeListener { _, id -> if (id != -1) horizontal.clearCheck() }
+        val forward = AppSettings.autoswipeForward(this)
+        if (AppSettings.autoswipeVertical(this)) vertical.check(if (forward) R.id.auto_down else R.id.auto_up)
+        else horizontal.check(if (forward) R.id.auto_right else R.id.auto_left)
+        val labels = resources.getStringArray(R.array.autoswipe_delay_labels)
+        val values = resources.getStringArray(R.array.autoswipe_delay_values).map { it.toLong() }
+        val speed = view.findViewById<android.widget.Spinner>(R.id.auto_speed)
+        speed.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        speed.setSelection(values.indexOf(AppSettings.autoswipeDelayMs(this)).coerceAtLeast(0))
+        val stopValues = resources.getStringArray(R.array.autoswipe_stop_values).map { it.toInt() }
+        val stop = view.findViewById<android.widget.Spinner>(R.id.auto_stop)
+        stop.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, resources.getStringArray(R.array.autoswipe_stop_labels))
+        stop.setSelection(stopValues.indexOf(AppSettings.autoswipeStopAfter(this)).coerceAtLeast(0))
+        val load = view.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.auto_load)
+        load.isChecked = AppSettings.autoswipeLoad(this)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Autoswiper")
+            .setView(view)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Start") { _, _ ->
+                val v = vertical.checkedRadioButtonId != -1
+                val fwd = if (v) vertical.checkedRadioButtonId == R.id.auto_down else horizontal.checkedRadioButtonId != R.id.auto_left
+                val delay = values.getOrElse(speed.selectedItemPosition) { 1500L }
+                AppSettings.saveAutoswipe(this, v, fwd, delay, load.isChecked, stopValues.getOrElse(stop.selectedItemPosition) { 5 })
+                autoVertical = v; autoNext = fwd; autoDelayMs = delay; autoLoadBetween = load.isChecked
+                setAutoswipe(true)
+            }
+            .show()
     }
 
     private fun setAutoswipe(on: Boolean) {
@@ -1184,7 +1220,12 @@ class MainActivity : AppCompatActivity() {
         autoUnchanged = 0
         autoLoadMoreClicks = 0
         if (!on) autoLoadPending = false
-        findViewById<Button>(R.id.btn_autoswipe).text = if (on) "Stop" else "Start"
+        findViewById<android.widget.ImageButton>(R.id.btn_autoswipe).apply {
+            setImageResource(if (on) R.drawable.ic_stop else R.drawable.ic_autoswipe)
+            contentDescription = if (on) "Stop the autoswiper" else "Autoswiper"
+            imageTintList = android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(
+                this, if (on) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant))
+        }
         if (on) {
             if (pickMode) setPickMode(false)
             if (panel == Panel.FULL) setPanel(Panel.NORMAL)
@@ -1202,6 +1243,11 @@ class MainActivity : AppCompatActivity() {
             fun srcs(key: String) = j.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optJSONObject(it)?.optString("src") } }
             listOf(j.optString("url"), j.optString("folderName"), srcs("images"), srcs("videos")).hashCode()
         }
+        autoCheckFingerprint(fp)
+    }
+
+    /** [fp] is a summary of what the page shows now, or null if it couldn't be read (counts as unchanged). */
+    private fun autoCheckFingerprint(fp: Int?) {
         if (fp != null && fp != autoLastFingerprint) {
             autoUnchanged = 0
             autoLoadMoreClicks = 0
@@ -1218,7 +1264,7 @@ class MainActivity : AppCompatActivity() {
         }
         // Up/down: the end of a list often has a "Load more" button. Click it and try again,
         // at most a few times in a row if clicking it doesn't bring anything new.
-        if (!AppSettings.autoswipeVertical(this) || autoLoadMoreClicks >= MAX_LOAD_MORE_CLICKS) { stop(); return }
+        if (!autoVertical || autoLoadMoreClicks >= MAX_LOAD_MORE_CLICKS) { stop(); return }
         autoHandler.removeCallbacksAndMessages(null) // hold the next round until we know
         webView.evaluateJavascript(loadMoreScript) { raw ->
             val clicked = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull().orEmpty()
@@ -1227,21 +1273,32 @@ class MainActivity : AppCompatActivity() {
             autoLoadMoreClicks++
             autoUnchanged = 0
             status.text = "Autoswiper: clicked “$clicked”, trying again"
-            autoHandler.postDelayed(::autoStep, AppSettings.autoswipeDelayMs(this) + 1000)
+            autoHandler.postDelayed(::autoStep, autoDelayMs + 1000)
         }
     }
 
-    /** One round: swipe, wait the delay from Settings, then Load. The next round starts when Load finishes. */
+    /**
+     * One round: swipe, wait the chosen time, then Load (the next round starts when Load finishes).
+     * Without loading, it checks whether the page moved and goes again.
+     */
     private fun autoStep() {
         if (!autoRunning) return
         swipePage(autoNext)
         autoHandler.postDelayed({
             if (!autoRunning) return@postDelayed
+            if (!autoLoadBetween) {
+                webView.evaluateJavascript(PAGE_FINGERPRINT_JS) { raw ->
+                    if (!autoRunning) return@evaluateJavascript
+                    autoHandler.postDelayed(::autoStep, 50)
+                    autoCheckFingerprint(raw?.takeIf { it != "null" }?.hashCode())
+                }
+                return@postDelayed
+            }
             autoLoadPending = true
             mergeImagesOnNextResult = true
             setBusy(true)
             scraper.scrapeCurrent(selector(), ::onScraped)
-        }, SWIPE_MS + AppSettings.autoswipeDelayMs(this))
+        }, SWIPE_MS + autoDelayMs)
     }
 
     /** A real finger swipe across the middle of the page, so the site's own swipe handling runs. */
@@ -1249,7 +1306,7 @@ class MainActivity : AppCompatActivity() {
         val w = webView.width.toFloat(); val h = webView.height.toFloat()
         if (w < 50 || h < 50) return
         // Vertical (Settings): "next" is a finger swipe up, which moves to the content below.
-        val vertical = AppSettings.autoswipeVertical(this)
+        val vertical = autoVertical
         val size = if (vertical) h else w
         val fromX = if (next) size * 0.85f else size * 0.15f
         val toX = if (next) size * 0.15f else size * 0.85f
@@ -1361,6 +1418,11 @@ class MainActivity : AppCompatActivity() {
         private const val MAX_LOAD_MORE_CLICKS = 3
         const val EXTRA_SCRAPE_CHROME = "scrape_chrome"
         private const val SWIPE_MS = 280L
+        /** What the page shows, for the autoswiper without loading: address, scroll position and images on screen. */
+        private const val PAGE_FINGERPRINT_JS = "(function(){var e=document.scrollingElement||document.body;" +
+            "var s=[];for(var i=0;i<document.images.length&&s.length<40;i++){var m=document.images[i],r=m.getBoundingClientRect();" +
+            "if(r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&r.width>40)s.push(m.currentSrc||m.src);}" +
+            "return JSON.stringify([location.href,scrollX,scrollY,e?e.scrollHeight:0,s]);})()"
         private val URL_REGEX = Regex("""https?://\S+""")
     }
 }
