@@ -36,6 +36,16 @@
       </div>
     </form>
 
+    <details id="defaultBox">
+      <summary>Default website: <span id="defaultShow">none</span></summary>
+      <p class="muted">When this page is opened, it takes a screenshot of the default website straight away, with the options above. No buttons needed.</p>
+      <div class="defrow">
+        <input id="defaultUrl" type="text" placeholder="example.com">
+        <button id="defaultSave" type="button">Save as default</button>
+        <button id="defaultClear" type="button" class="btn secondary">Clear</button>
+      </div>
+    </details>
+
     <p id="status" role="status"></p>
 
     <section id="result" hidden>
@@ -55,6 +65,7 @@
       Screenshots are made by the free <a href="https://microlink.io" target="_blank" rel="noopener">Microlink</a> service (about 50 a day).
     </footer>
   </main>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
