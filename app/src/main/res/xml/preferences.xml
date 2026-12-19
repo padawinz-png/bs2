@@ -24,6 +24,14 @@
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="Menus" app:iconSpaceReserved="false">
+        <Preference
+            app:key="menus"
+            app:iconSpaceReserved="false"
+            app:title="Top and bottom menus"
+            app:summary="Add, remove and order the icons next to the project button and next to the tabs, and group functions in dropdown icons." />
+    </PreferenceCategory>
+
     <PreferenceCategory app:key="tabs_category" app:title="Tabs to show" app:iconSpaceReserved="false" />
 
     <PreferenceCategory app:key="chrome_category" app:title="Chrome tracking" app:iconSpaceReserved="false">

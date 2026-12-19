@@ -140,6 +140,12 @@ class ProjectActivity : AppCompatActivity() {
             override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
             override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
         })
+        if (intent.getStringExtra(EXTRA_TAB) == TAB_USERS) tabs.getTabAt(1)?.select()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (findViewById<View>(R.id.users_page).visibility == View.VISIBLE) showUsers()
     }
 
     private fun showUsers() {
@@ -247,7 +253,7 @@ class ProjectActivity : AppCompatActivity() {
     private fun deleteUser(u: DownloadCounter.User) {
         MaterialAlertDialogBuilder(this)
             .setTitle("Delete ${UserLinks.displayName(this, project.id, u.name)}?")
-            .setMessage("Removes this username from this project's list and any connections. Files already downloaded are not deleted.")
+            .setMessage("Removes this username from this project's list and any connections. Files already downloaded and its linked page are kept (delete linked pages in the users window, Linked pages tab).")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 DownloadCounter.deleteUser(this, project.id, u.name)
@@ -497,5 +503,7 @@ class ProjectActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ID = "project_id"
+        const val EXTRA_TAB = "tab"
+        const val TAB_USERS = "users"
     }
 }

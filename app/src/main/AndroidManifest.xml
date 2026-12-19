@@ -45,6 +45,15 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".UsersActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".MenuEditorActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".UpdateInstallReceiver"
             android:exported="false" />

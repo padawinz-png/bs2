@@ -184,6 +184,14 @@ class VideoAdapter(
         refresh()
     }
 
+    /**
+     * Selection mode: tapping a row (thumbnail included) ticks it instead of playing it; a long
+     * press ticks every row between the last tapped one and this one.
+     */
+    var selectMode = false
+        set(v) { field = v; lastTapped = -1; notifyDataSetChanged() }
+    private var lastTapped = -1
+
     fun shutdown() = pool.shutdownNow()
 
     override fun getItemCount() = videos.size
@@ -213,9 +221,28 @@ class VideoAdapter(
         h.select.isChecked = v.key in selectedSrcs
         h.select.setOnCheckedChangeListener { _, on ->
             if (on) selectedSrcs += v.key else selectedSrcs -= v.key
+            h.itemView.isActivated = on
+            lastTapped = h.bindingAdapterPosition
             onChanged()
         }
-        h.itemView.setOnClickListener { onPlay(v) }
+        h.itemView.isActivated = v.key in selectedSrcs
+        if (selectMode) {
+            h.itemView.setOnClickListener { h.select.toggle() }
+            h.itemView.setOnLongClickListener {
+                val pos = h.bindingAdapterPosition
+                if (pos < 0) return@setOnLongClickListener true
+                val from = if (lastTapped in videos.indices) minOf(lastTapped, pos) else pos
+                val to = if (lastTapped in videos.indices) maxOf(lastTapped, pos) else pos
+                for (i in from..to) selectedSrcs += videos[i].key
+                lastTapped = pos
+                notifyItemRangeChanged(from, to - from + 1)
+                onChanged()
+                true
+            }
+        } else {
+            h.itemView.setOnClickListener { onPlay(v) }
+            h.itemView.setOnLongClickListener { h.select.toggle(); true }
+        }
         val thumb = thumbs.get(v.src)
         h.thumb.setImageBitmap(thumb)
         h.thumbLabel.text = when {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ids of the menu icons, which are made in code (their menus can be customized). -->
+<resources>
+    <item name="btn_refresh" type="id" />
+    <item name="btn_all_users" type="id" />
+    <item name="btn_link_page" type="id" />
+    <item name="btn_pick" type="id" />
+    <item name="btn_settings" type="id" />
+    <item name="btn_autoswipe" type="id" />
+    <item name="btn_autoclick" type="id" />
+    <item name="btn_collapse" type="id" />
+    <item name="btn_expand" type="id" />
+    <item name="btn_fullscreen" type="id" />
+    <item name="btn_menu_editor" type="id" />
+</resources>

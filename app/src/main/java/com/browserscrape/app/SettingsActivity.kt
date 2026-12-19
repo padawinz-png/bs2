@@ -52,6 +52,11 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            findPreference<Preference>("menus")?.setOnPreferenceClickListener {
+                startActivity(Intent(requireContext(), MenuEditorActivity::class.java))
+                true
+            }
+
             findPreference<Preference>("clear_cache")?.setOnPreferenceClickListener { pref ->
                 val before = cacheBytes()
                 // Page cache (images, scripts) and the app's temporary files: exports and update downloads.

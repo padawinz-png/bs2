@@ -141,6 +141,38 @@ class ImageAdapter(
         return n
     }
 
+    /** Takes one image off the list, like Remove selected (from the preview's thumbs-down). */
+    fun remove(src: String) {
+        removedSrcs += src
+        selectedSrcs -= src
+        pageOrder = pageOrder.filterNot { it.src == src }
+        refresh()
+    }
+
+    /**
+     * Selection mode: a tap anywhere on a thumbnail ticks or unticks it instead of opening the
+     * preview; a long press ticks everything between the last tapped thumbnail and this one.
+     */
+    var selectMode = false
+        set(v) { field = v; lastTapped = -1; notifyDataSetChanged() }
+    private var lastTapped = -1
+
+    private fun toggle(src: String, position: Int) {
+        if (!selectedSrcs.remove(src)) selectedSrcs += src
+        lastTapped = position
+        notifyItemChanged(position)
+        onChanged()
+    }
+
+    private fun selectRange(position: Int) {
+        val from = if (lastTapped in images.indices) minOf(lastTapped, position) else position
+        val to = if (lastTapped in images.indices) maxOf(lastTapped, position) else position
+        for (i in from..to) selectedSrcs += images[i].src
+        lastTapped = position
+        notifyItemRangeChanged(from, to - from + 1)
+        onChanged()
+    }
+
     /** Takes the ticked images off the list (not permanent, unlike Block). */
     fun removeSelected() {
         val gone = selected.map { it.src }.toSet()
@@ -253,12 +285,25 @@ class ImageAdapter(
 
         h.select.setOnCheckedChangeListener(null)
         h.select.isChecked = img.src in selectedSrcs
+        h.overlay.visibility = if (img.src in selectedSrcs) View.VISIBLE else View.GONE
         h.select.setOnCheckedChangeListener { _, on ->
             if (on) selectedSrcs += img.src else selectedSrcs -= img.src
+            h.overlay.visibility = if (on) View.VISIBLE else View.GONE
+            lastTapped = h.bindingAdapterPosition
             onChanged()
         }
-        h.thumb.setOnClickListener { onOpen(img) }
-        h.thumb.setOnLongClickListener { h.select.toggle(); true }
+        if (selectMode) {
+            // The whole cell is the tick box.
+            val tap = View.OnClickListener { h.bindingAdapterPosition.takeIf { it >= 0 }?.let { toggle(img.src, it) } }
+            val hold = View.OnLongClickListener { h.bindingAdapterPosition.takeIf { it >= 0 }?.let(::selectRange); true }
+            h.thumb.setOnClickListener(tap); h.itemView.setOnClickListener(tap)
+            h.thumb.setOnLongClickListener(hold); h.itemView.setOnLongClickListener(hold)
+        } else {
+            h.thumb.setOnClickListener { onOpen(img) }
+            h.thumb.setOnLongClickListener { h.select.toggle(); true }
+            h.itemView.setOnClickListener(null); h.itemView.isClickable = false
+            h.itemView.setOnLongClickListener(null); h.itemView.isLongClickable = false
+        }
 
         val info = infos[img.src]
         val bmp = thumbs.get(img.src)
@@ -357,6 +402,7 @@ class ImageAdapter(
         val resolution: TextView = v.findViewById(R.id.resolution)
         val details: TextView = v.findViewById(R.id.details)
         val folder: TextView = v.findViewById(R.id.folder)
+        val overlay: View = v.findViewById(R.id.sel_overlay)
 
     }
 

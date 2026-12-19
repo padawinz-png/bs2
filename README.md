@@ -18,7 +18,9 @@ The page is loaded in an in-app WebView so JavaScript-rendered content is includ
 
 Lists are sorted by file size, largest first, unless you change **Settings › Browser › Default list order** (also used by the Video lists). The Sort button still changes the order for the moment.
 
-Shows the page's images as a grid of thumbnails, each with its real resolution (read from the image file), file type and size. Tap a thumbnail to see the image full size; swipe left or right for the next or previous image, pinch to zoom. Tick images and press **Block selected** to block them for the project: they are hidden now and never load into the Images tab again, on any page, until you unblock them under Projects › Blocked images › Manage. Tick images (or long-press a thumbnail), then use the icon row above the grid: select all / none, download, block, remove (the count of selected images is shown next to them). **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
+Shows the page's images as a grid of thumbnails, each with its real resolution (read from the image file), file type and size. Tap a thumbnail to see the image full size; swipe left or right for the next or previous image, pinch to zoom. In the preview, the green 👍 at the bottom right skips to the next image (on the last one it closes the preview), and the red 👎 at the bottom left deletes the image from the list at once (like Remove selected) and shows the next one.
+
+**Selection mode:** the tick-box icon next to select all (also on the Video tabs). While it's on (highlighted), tapping anywhere on a thumbnail (or a video row) ticks or unticks it instead of opening the preview, and a long press ticks everything from the last tapped one to this one, for quick mass selections. Ticked thumbnails get a blue frame. Tap the icon again to go back to previews. It's one switch for Images and all video lists. Tick images and press **Block selected** to block them for the project: they are hidden now and never load into the Images tab again, on any page, until you unblock them under Projects › Blocked images › Manage. Tick images (or long-press a thumbnail), then use the icon row above the grid: select all / none, download, block, remove (the count of selected images is shown next to them). **Sort** orders them by file size or resolution (largest or smallest first); images whose size is not known yet are listed last.
 
 ## Video tab
 
@@ -88,9 +90,33 @@ How downloads are saved:
 
 Then press **Start**. While it runs the icon becomes ■; tap it to stop. Your last choices are remembered. Swipes work like a real finger swipe, so sites with swipeable galleries respond to them. With Up or Down, when the "nothing changed" limit is reached, the autoswiper first looks for a visible **Load** or **Load more** button (also Show, See or View more). It clicks it, resets the count and keeps going. It stops only when there's no such button, or after 3 clicks in a row that brought nothing new. The autoswiper options are no longer in Settings.
 
-**All users:** the people icon in the top row opens a list of every username in every project. Connected usernames show once, under their shared name, with the projects they're in below. Tap a row (or its arrow) to show the pages linked to any of its usernames; tap a page to switch to that project and open it.
+**Users window:** the people icon in the top row opens a full-screen window with two tabs and a search box.
+- **Users:** every username in every project. Connected usernames show once, under their shared name, with the projects they're in. Tap a user to open it: for each of its projects you see when it was last used, its linked page (tap to switch to that project and open it, bin icon to delete the link), **Settings** (opens that project's Users tab, with Rename, Connect, Folder name and so on) and **Link the open page** (links the page open on the main screen to it). **Delete user** removes the username (all of a connected user's usernames) from the projects' lists; downloaded files and linked pages are kept.
+- **Linked pages:** every linked page in every project, grouped by project. Pages whose user was deleted are marked "(user deleted)". Tap one to open it, or the bin icon to delete it; a button deletes all pages of deleted users at once.
 
-**Linked pages:** the link icon in the top row (left of the pick icon). **Link this page to a username…** saves the open page's address on a username in the project: pick one from the Users list (🔗 marks users that already have a page) or type a new one (filled in with the current username). The menu then lists every linked page (↗ name) so you can open it with one tap. In the project editor's Users tab, linked users show their page with **Open** (goes back to the main screen and opens it) and **Unlink page**.
+**Linked pages:** the link icon in the top row (left of the pick icon). **Link this page to a username…** saves the open page's address on a username in the project: pick one from the Users list (🔗 marks users that already have a page) or type a new one (filled in with the current username). The menu then lists every linked page of the project (↗ name) so you can open it with one tap, and **Manage linked pages…** opens the users window's Linked pages tab, where pages can be deleted by hand. Linked pages are kept when their user is deleted (they come back with the user if the name is added again). In the project editor's Users tab, linked users show their page with **Open** (goes back to the main screen and opens it) and **Unlink page**.
+
+## Top and bottom menus
+
+**Settings › Top and bottom menus** chooses the icons of the top menu (next to the project button) and the bottom menu (next to the tabs):
+- the arrows change the order, ✕ takes an icon off (it's listed under **Not shown**, where + puts it back), ⇅ moves it to the other menu or into a dropdown,
+- **Add icon** adds a function that isn't shown, **New dropdown** makes a dropdown icon: give it a name, pick one of six icons and tick the functions it holds (ticked functions move into it). Tapping a dropdown in the menu lists its functions with their icons (with their state, e.g. "Stop the autoswiper") and runs the one you tap. ✎ edits a dropdown, ✕ deletes it and puts its functions back as their own icons,
+- functions: Refresh, Users, Linked pages, Pick tool, Settings, Autoswiper, Autoclicker, Show only the tabs, Taller bottom panel, Full screen, and Edit menus (opens this screen),
+- each function is in one place at most. Settings can be moved (also into a dropdown) but not taken off, so the screen stays reachable. **Reset** (top right) brings back the original menus.
+
+## Autoclicker
+
+The target icon in the bottom row (by default). It opens its settings:
+- **Click interval:** a number, and ms, sec or min.
+- **Stop after:** **Loop** (until you press Stop), or an **Amount of time** (mm:ss) and/or a number of **Cycles** (clicks); with Loop off it stops at whichever comes first.
+
+**Activate** closes the settings and shows a floating bar at the top of the page with one button that steps through:
+1. **Activate:** draws a target in the middle of the page. Drag it where you want to click.
+2. **Select:** locks the target there (it turns red and can't be moved).
+3. **Ready:** starts clicking at the target; the bar shows the clicks so far and the time.
+4. **Stop:** stops clicking and goes back to **Activate**. Reaching the time or cycle limit does the same.
+
+The ⚙ on the bar changes the settings (not while clicking), ✕ closes the autoclicker, and dragging the bar's text moves the bar if it covers the spot you want. Tapping the menu icon (■ while open) also closes it. Clicks are real taps sent to the page in the app, like the autoswiper's swipes; clicking stops when you leave the app or switch project.
 
 **Refresh:** the ↻ icon in the top row reloads the page. Rotating the screen keeps the page open.
 
@@ -146,3 +172,7 @@ Or open the folder in Android Studio and press Run.
 | `ChromeWatcherService.kt` | Optional accessibility service that tracks Chrome's current URL |
 | `ScrapeTileService.kt` | Quick Settings tile |
 | `CurrentPage.kt` | Stores the last Chrome URL |
+| `UsersActivity.kt` | The users window (Users and Linked pages tabs) |
+| `LinkedPages.kt` | Pages linked to usernames, kept when a user is deleted |
+| `MenuConfig.kt` / `MenuEditorActivity.kt` | Top and bottom menu icons and dropdowns, and their editor |
+| `AutoClicker.kt` | The autoclicker: settings, floating bar, target and clicks |

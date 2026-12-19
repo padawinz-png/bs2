@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     private var autoUnchanged = 0
     /** "Load more" clicks in a row that brought nothing new (vertical autoswiper). */
     private var autoLoadMoreClicks = 0
+    private val autoClicker by lazy { AutoClicker(this, webView) { refreshMenuStates() } }
     private val loadMoreScript by lazy { assets.open("loadmore.js").bufferedReader().use { it.readText() } }
     private val igSelectScript by lazy { assets.open("igselect.js").bufferedReader().use { it.readText() } }
     private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
@@ -150,27 +151,11 @@ class MainActivity : AppCompatActivity() {
         setUpImages()
         setUpVideos()
         setUpPicker()
-        findViewById<View>(R.id.btn_collapse).setOnClickListener {
-            setPanel(if (panel == Panel.MIN) Panel.NORMAL else Panel.MIN)
-        }
-        findViewById<View>(R.id.btn_expand).setOnClickListener {
-            setPanel(if (panel == Panel.TALL) Panel.NORMAL else Panel.TALL)
-        }
         findViewById<View>(R.id.btn_tab_load).setOnClickListener { loadImages() }
-        findViewById<View>(R.id.btn_link_page).setOnClickListener { showLinkMenu(it) }
-        findViewById<View>(R.id.btn_all_users).setOnClickListener { showAllUsers() }
         tabs.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitTabRow() }
         tabs.getChildAt(0)?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitTabRow() }
-        findViewById<View>(R.id.btn_refresh).setOnClickListener {
-            if (scraper.currentUrl == null && webView.url.isNullOrBlank()) return@setOnClickListener
-            if (autoRunning) setAutoswipe(false)
-            webView.reload()
-        }
         findViewById<View>(R.id.btn_cancel_download).setOnClickListener { downloader.cancel(); renamer.cancel() }
-        setUpAutoswiper()
-        findViewById<View>(R.id.btn_fullscreen).setOnClickListener {
-            setPanel(if (panel == Panel.FULL) Panel.NORMAL else Panel.FULL)
-        }
+        buildMenus()
         webView.webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onReceivedIcon(view: WebView, icon: android.graphics.Bitmap) = saveFavicon(view.url, icon)
         }
@@ -181,9 +166,6 @@ class MainActivity : AppCompatActivity() {
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
 
-        findViewById<View>(R.id.btn_settings).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
         findViewById<Button>(R.id.btn_scrape).setOnClickListener { scrapeInput() }
         urlInput.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_GO) { scrapeInput(); true } else false
@@ -221,120 +203,157 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (MenuConfig.load(this) != builtMenus) buildMenus()
         applySettings()
         reloadProject()
         runPendingRename()
         PendingPage.url?.let { url -> PendingPage.url = null; urlInput.setText(url); startScrape(url) }
     }
 
-    // ---- Linked pages ----
+    // ---- Top and bottom menus (customized in Settings › Top and bottom menus) ----
 
-    /**
-     * The users icon: every username of every project, with connected usernames shown once (under the
-     * name their files are saved as). Each row's arrow opens the pages linked to any of its usernames;
-     * tapping one switches to that username's project and opens the page.
-     */
-    private fun showAllUsers() {
-        data class Member(val project: Project, val user: DownloadCounter.User)
-        val projects = ProjectStore.all(this)
-        val byId = projects.associateBy { it.id }
-        val groups = LinkedHashMap<String, MutableList<Member>>()
-        val titles = HashMap<String, String>()
-        projects.forEach { p ->
-            DownloadCounter.users(this, p.id, p.defaultFolderName).forEach { u ->
-                val home = UserLinks.home(this, p.id, u.name)
-                val key = if (home != null) "home|${home.projectId}|${home.name.lowercase()}" else "user|${p.id}|${u.name.lowercase()}"
-                groups.getOrPut(key) { mutableListOf() } += Member(p, u)
-                titles[key] = home?.name ?: u.name
-            }
-        }
-        val dp = resources.displayMetrics.density
-        fun px(v: Int) = (v * dp).toInt()
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(8), px(16), px(8)) }
-        lateinit var dialog: androidx.appcompat.app.AlertDialog
-        if (groups.isEmpty()) list.addView(TextView(this).apply {
-            text = "No usernames yet. They show up once you download images or videos tagged with one, or save one with Add username in the pick tool."
-            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-        })
-        groups.entries.sortedBy { titles[it.key].orEmpty().lowercase() }.forEach { (key, members) ->
-            val links = members.filter { it.user.page != null }
-            val header = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, px(6), 0, px(6))
-            }
-            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            texts.addView(TextView(this).apply {
-                text = titles[key] + if (links.isNotEmpty()) "  (${links.size} link${if (links.size == 1) "" else "s"})" else ""
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleMedium)
-            })
-            texts.addView(TextView(this).apply {
-                text = members.map { it.project.name }.distinct().joinToString(", ")
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-            })
-            header.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val arrow = android.widget.ImageView(this).apply {
-                setImageResource(R.drawable.ic_expand_more)
-                imageTintList = android.content.res.ColorStateList.valueOf(
-                    com.google.android.material.color.MaterialColors.getColor(webView, com.google.android.material.R.attr.colorOnSurfaceVariant))
-                contentDescription = "Show links"
-            }
-            header.addView(arrow, LinearLayout.LayoutParams(px(40), px(40)))
-            val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(px(12), 0, 0, px(6)) }
-            if (links.isEmpty()) body.addView(TextView(this).apply {
-                text = "No linked pages. Link one with the link icon while the page is open."
-                setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
-            })
-            links.forEach { m ->
-                val url = m.user.page!!
-                body.addView(TextView(this).apply {
-                    text = "↗  ${m.project.name}\n$url"
-                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
-                    setTextColor(com.google.android.material.color.MaterialColors.getColor(webView, com.google.android.material.R.attr.colorPrimary))
-                    maxLines = 3
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, px(6), 0, px(6))
-                    background = android.util.TypedValue().let { tv ->
-                        theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
-                        androidx.core.content.ContextCompat.getDrawable(this@MainActivity, tv.resourceId)
-                    }
-                    setOnClickListener {
-                        dialog.dismiss()
-                        if (byId[m.project.id] != null && m.project.id != project.id) {
-                            ProjectStore.setActive(this@MainActivity, m.project.id)
-                            reloadProject()
-                        }
-                        urlInput.setText(url)
-                        startScrape(url)
-                    }
-                })
-            }
-            header.setOnClickListener {
-                val open = body.visibility != View.VISIBLE
-                body.visibility = if (open) View.VISIBLE else View.GONE
-                arrow.setImageResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more)
-            }
-            list.addView(header)
-            list.addView(body)
-        }
-        dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("All users (${groups.size})")
-            .setView(android.widget.ScrollView(this).apply { addView(list) })
-            .setPositiveButton("Close", null)
-            .show()
+    /** The menus as last built, so a change in the editor is picked up on return. */
+    private var builtMenus: MenuConfig.Menus? = null
+
+    private fun menuButtonId(a: MenuConfig.Action) = when (a) {
+        MenuConfig.Action.REFRESH -> R.id.btn_refresh
+        MenuConfig.Action.ALL_USERS -> R.id.btn_all_users
+        MenuConfig.Action.LINK -> R.id.btn_link_page
+        MenuConfig.Action.PICK -> R.id.btn_pick
+        MenuConfig.Action.SETTINGS -> R.id.btn_settings
+        MenuConfig.Action.AUTOSWIPE -> R.id.btn_autoswipe
+        MenuConfig.Action.AUTOCLICK -> R.id.btn_autoclick
+        MenuConfig.Action.COLLAPSE -> R.id.btn_collapse
+        MenuConfig.Action.EXPAND -> R.id.btn_expand
+        MenuConfig.Action.FULLSCREEN -> R.id.btn_fullscreen
+        MenuConfig.Action.MENU_EDITOR -> R.id.btn_menu_editor
     }
 
-    /** The link icon: link the open page to a username in the project, or open a page linked before. */
+    /** Fills the top and bottom menus with their icons and dropdowns. */
+    private fun buildMenus() {
+        val menus = MenuConfig.load(this)
+        builtMenus = menus
+        val dp = resources.displayMetrics.density
+        fun fill(container: LinearLayout, entries: List<MenuConfig.Entry>, width: Int) {
+            container.removeAllViews()
+            entries.forEach { e ->
+                val b = android.widget.ImageButton(this).apply {
+                    background = android.util.TypedValue().let { tv ->
+                        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+                        androidx.core.content.ContextCompat.getDrawable(this@MainActivity, tv.resourceId)
+                    }
+                    imageTintList = android.content.res.ColorStateList.valueOf(
+                        com.google.android.material.color.MaterialColors.getColor(container, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                }
+                when (e) {
+                    is MenuConfig.Entry.Single -> {
+                        b.id = menuButtonId(e.action)
+                        b.setImageResource(e.action.icon)
+                        b.contentDescription = e.action.label
+                        if (Build.VERSION.SDK_INT >= 26) b.tooltipText = e.action.label
+                        b.setOnClickListener { runMenuAction(e.action, it) }
+                    }
+                    is MenuConfig.Entry.Group -> {
+                        b.setImageResource(MenuConfig.groupIcon(e.icon))
+                        b.contentDescription = e.name
+                        if (Build.VERSION.SDK_INT >= 26) b.tooltipText = e.name
+                        b.setOnClickListener { showMenuGroup(e, it) }
+                    }
+                }
+                container.addView(b, LinearLayout.LayoutParams((width * dp).toInt(), (48 * dp).toInt()))
+            }
+        }
+        fill(findViewById(R.id.top_menu), menus.top, 44)
+        fill(findViewById(R.id.bottom_menu), menus.bottom, 42)
+        refreshMenuStates()
+        fitTabRow()
+    }
+
+    /** Highlights and icons that show state: panel size, pick mode, autoswiper, autoclicker, downloads. */
+    private fun refreshMenuStates() {
+        val p = panel
+        fun tint(id: Int, active: Boolean) {
+            findViewById<android.widget.ImageButton?>(id)?.imageTintList = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(webView,
+                    if (active) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant))
+        }
+        tint(R.id.btn_collapse, p == Panel.MIN)
+        tint(R.id.btn_expand, p == Panel.TALL)
+        tint(R.id.btn_fullscreen, p == Panel.FULL)
+        findViewById<android.widget.ImageButton?>(R.id.btn_fullscreen)?.setImageResource(if (p == Panel.FULL) R.drawable.ic_fullscreen_down else R.drawable.ic_fullscreen_up)
+        tint(R.id.btn_pick, pickMode)
+        tint(R.id.btn_autoswipe, autoRunning)
+        findViewById<android.widget.ImageButton?>(R.id.btn_autoswipe)?.setImageResource(if (autoRunning) R.drawable.ic_stop else R.drawable.ic_autoswipe)
+        tint(R.id.btn_autoclick, autoClicker.active)
+        findViewById<android.widget.ImageButton?>(R.id.btn_autoclick)?.setImageResource(if (autoClicker.active) R.drawable.ic_stop else R.drawable.ic_autoclick)
+        findViewById<View?>(R.id.btn_refresh)?.visibility = if (findViewById<View>(R.id.download_bar).visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    /** A dropdown icon: lists its functions (with their current state) and runs the one picked. */
+    private fun showMenuGroup(g: MenuConfig.Entry.Group, anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        g.items.forEachIndexed { i, a ->
+            val label = when (a) {
+                MenuConfig.Action.AUTOSWIPE -> if (autoRunning) "Stop the autoswiper" else a.label
+                MenuConfig.Action.AUTOCLICK -> if (autoClicker.active) "Stop the autoclicker" else a.label
+                MenuConfig.Action.PICK -> if (pickMode) "Leave the pick tool" else a.label
+                MenuConfig.Action.COLLAPSE -> if (panel == Panel.MIN) "Normal bottom panel" else a.label
+                MenuConfig.Action.EXPAND -> if (panel == Panel.TALL) "Normal bottom panel" else a.label
+                MenuConfig.Action.FULLSCREEN -> if (panel == Panel.FULL) "Exit full screen" else a.label
+                else -> a.label
+            }
+            popup.menu.add(0, i, i, label).setIcon(a.icon)
+        }
+        if (Build.VERSION.SDK_INT >= 29) popup.setForceShowIcon(true)
+        popup.setOnMenuItemClickListener { runMenuAction(g.items[it.itemId], anchor); true }
+        popup.show()
+    }
+
+    private fun runMenuAction(a: MenuConfig.Action, anchor: View) {
+        when (a) {
+            MenuConfig.Action.REFRESH -> {
+                if (scraper.currentUrl == null && webView.url.isNullOrBlank()) return
+                if (autoRunning) setAutoswipe(false)
+                webView.reload()
+            }
+            MenuConfig.Action.ALL_USERS -> showAllUsers()
+            MenuConfig.Action.LINK -> showLinkMenu(anchor)
+            MenuConfig.Action.PICK -> setPickMode(!pickMode)
+            MenuConfig.Action.SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
+            MenuConfig.Action.AUTOSWIPE -> if (autoRunning) setAutoswipe(false) else showAutoswipePrompt()
+            MenuConfig.Action.AUTOCLICK -> if (autoClicker.active) autoClicker.reset() else autoClicker.showSettings()
+            MenuConfig.Action.COLLAPSE -> setPanel(if (panel == Panel.MIN) Panel.NORMAL else Panel.MIN)
+            MenuConfig.Action.EXPAND -> setPanel(if (panel == Panel.TALL) Panel.NORMAL else Panel.TALL)
+            MenuConfig.Action.FULLSCREEN -> setPanel(if (panel == Panel.FULL) Panel.NORMAL else Panel.FULL)
+            MenuConfig.Action.MENU_EDITOR -> startActivity(Intent(this, MenuEditorActivity::class.java))
+        }
+    }
+
+    // ---- Linked pages ----
+
+    /** The users icon: opens the users window (all users, their settings and linked pages). */
+    private fun showAllUsers(tab: String? = null) {
+        startActivity(Intent(this, UsersActivity::class.java)
+            .putExtra(UsersActivity.EXTRA_CURRENT_URL, webView.url)
+            .putExtra(UsersActivity.EXTRA_TAB, tab))
+    }
+
+    /**
+     * The link icon: link the open page to a username in the project, open a page linked before, or
+     * manage (delete) linked pages. Pages stay linked when their user is deleted.
+     */
     private fun showLinkMenu(anchor: View) {
-        val linked = DownloadCounter.users(this, project.id, project.defaultFolderName).filter { it.page != null }.sortedBy { it.name.lowercase() }
+        val linked = LinkedPages.inProject(this, project.id)
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, -1, 0, "Link this page to a username…").isEnabled = !webView.url.isNullOrBlank()
-        linked.forEachIndexed { i, u -> popup.menu.add(1, i, i + 1, "↗  ${UserLinks.displayName(this, project.id, u.name)}") }
+        linked.forEachIndexed { i, l -> popup.menu.add(1, i, i + 1, "↗  ${UserLinks.displayName(this, project.id, l.name)}") }
         if (linked.isEmpty()) popup.menu.add(1, -2, 1, "No linked pages yet").isEnabled = false
+        popup.menu.add(2, -3, linked.size + 2, "⚙  Manage linked pages…")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 -1 -> linkPageToUser()
-                in linked.indices -> linked[item.itemId].page?.let { url -> urlInput.setText(url); startScrape(url) }
+                -3 -> showAllUsers(UsersActivity.TAB_LINKS)
+                in linked.indices -> linked[item.itemId].url.let { url -> urlInput.setText(url); startScrape(url) }
             }
             true
         }
@@ -482,6 +501,7 @@ class MainActivity : AppCompatActivity() {
         render() // the Video tab's list depends on the project (X, Instagram or plain)
         if (project.id != previousId) {
             if (autoRunning) setAutoswipe(false)
+            if (autoClicker.active) autoClicker.close()
             setFolderName(null)
             videoAdapter.clear()
             xVideos.clear()
@@ -519,7 +539,7 @@ class MainActivity : AppCompatActivity() {
         if (p == Panel.FULL && pickMode) setPickMode(false)
         // The active size's arrow is highlighted; tapping it again goes back to the normal split.
         fun tint(id: Int, active: Boolean) {
-            findViewById<android.widget.ImageButton>(id).imageTintList = android.content.res.ColorStateList.valueOf(
+            findViewById<android.widget.ImageButton?>(id)?.imageTintList = android.content.res.ColorStateList.valueOf(
                 com.google.android.material.color.MaterialColors.getColor(
                     webView, if (active) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
                 )
@@ -530,7 +550,7 @@ class MainActivity : AppCompatActivity() {
         fitTabRow()
         tint(R.id.btn_expand, p == Panel.TALL)
         tint(R.id.btn_fullscreen, p == Panel.FULL)
-        findViewById<android.widget.ImageButton>(R.id.btn_fullscreen).apply {
+        findViewById<android.widget.ImageButton?>(R.id.btn_fullscreen)?.apply {
             setImageResource(if (p == Panel.FULL) R.drawable.ic_fullscreen_down else R.drawable.ic_fullscreen_up)
             contentDescription = if (p == Panel.FULL) "Exit full screen" else "Full screen"
         }
@@ -731,7 +751,8 @@ class MainActivity : AppCompatActivity() {
             this, webView.settings.userAgentString,
             onOpen = { img ->
                 val shown = imageAdapter.visible
-                ImageViewer.show(this, shown.map { it.src }, shown.indexOf(img).coerceAtLeast(0), imageAdapter.referer, webView.settings.userAgentString)
+                ImageViewer.show(this, shown.map { it.src }, shown.indexOf(img).coerceAtLeast(0), imageAdapter.referer, webView.settings.userAgentString,
+                    onDelete = { src -> imageAdapter.remove(src) })
             },
             onChanged = { updateImageHeader() },
         )
@@ -753,6 +774,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btn_clear_images).setOnClickListener { imageAdapter.clear() }
         selectAllButton.setOnClickListener { imageAdapter.selectAll(!imageAdapter.allVisibleSelected) }
+        findViewById<View>(R.id.btn_select_mode).setOnClickListener { setSelectMode(!selectMode) }
         downloadSelectedButton.setOnClickListener { downloadImages(imageAdapter.selected) }
         findViewById<Button>(R.id.btn_remove_selected).setOnClickListener { imageAdapter.removeSelected() }
         findViewById<Button>(R.id.btn_user_selected).setOnClickListener {
@@ -879,6 +901,7 @@ class MainActivity : AppCompatActivity() {
                 popup.show()
             }
             button(R.id.btn_select_all_videos).setOnClickListener { adapter.selectAll(!adapter.allSelected) }
+            button(R.id.btn_select_mode_videos).setOnClickListener { setSelectMode(!selectMode) }
             button(R.id.btn_download_selected_videos).setOnClickListener { download(adapter.selected) }
             button(R.id.btn_remove_selected_videos).setOnClickListener { adapter.removeSelected() }
             button(R.id.btn_user_selected_videos).setOnClickListener {
@@ -938,6 +961,28 @@ class MainActivity : AppCompatActivity() {
             return
         }
         mergeImagesOnNextResult = true; rescrape()
+    }
+
+    /** Selection mode (Images and every video list): taps tick items instead of opening them. */
+    private var selectMode = false
+
+    private fun setSelectMode(on: Boolean) {
+        selectMode = on
+        imageAdapter.selectMode = on
+        val buttons = mutableListOf(findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_select_mode))
+        listOf(videoTab, xVideos.tab, igVideos.tab, ttVideos.tab).forEach { t ->
+            t.adapter.selectMode = on
+            buttons += t.panel.findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_select_mode_videos)
+        }
+        val fg = com.google.android.material.color.MaterialColors.getColor(webView,
+            if (on) com.google.android.material.R.attr.colorOnPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant)
+        val bg = if (on) com.google.android.material.color.MaterialColors.getColor(webView, com.google.android.material.R.attr.colorPrimary) else android.graphics.Color.TRANSPARENT
+        buttons.forEach { b ->
+            b.iconTint = android.content.res.ColorStateList.valueOf(fg)
+            b.backgroundTintList = android.content.res.ColorStateList.valueOf(bg)
+            b.contentDescription = if (on) "Selection mode on: tap to turn off" else "Selection mode"
+        }
+        Toast.makeText(this, if (on) "Selection mode on: tap thumbnails to tick them, long-press to tick a range" else "Selection mode off: tap to preview", Toast.LENGTH_SHORT).show()
     }
 
     private fun setSelectAllIcon(b: com.google.android.material.button.MaterialButton, allSelected: Boolean) {
@@ -1067,7 +1112,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showDownloadBar(on: Boolean) {
         findViewById<View>(R.id.download_bar).visibility = if (on) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.btn_refresh).visibility = if (on) View.GONE else View.VISIBLE
+        findViewById<View?>(R.id.btn_refresh)?.visibility = if (on) View.GONE else View.VISIBLE
     }
 
     // ---- Pick tool ----
@@ -1089,7 +1134,6 @@ class MainActivity : AppCompatActivity() {
             if (pickMode) webView.evaluateJavascript(pickScript, null)
             if (project.isInstagram) webView.evaluateJavascript(igSelectScript, null)
         }
-        findViewById<View>(R.id.btn_pick).setOnClickListener { setPickMode(!pickMode) }
         findViewById<Button>(R.id.pick_done).setOnClickListener { setPickMode(false) }
         findViewById<Button>(R.id.pick_parent).setOnClickListener {
             webView.evaluateJavascript("window.__bsPick && __bsPick.parent()", null)
@@ -1162,7 +1206,7 @@ class MainActivity : AppCompatActivity() {
         pickMode = on
         picked = null
         findViewById<View>(R.id.pick_bar).visibility = if (on) View.VISIBLE else View.GONE
-        findViewById<android.widget.ImageButton>(R.id.btn_pick).imageTintList = android.content.res.ColorStateList.valueOf(
+        findViewById<android.widget.ImageButton?>(R.id.btn_pick)?.imageTintList = android.content.res.ColorStateList.valueOf(
             com.google.android.material.color.MaterialColors.getColor(
                 webView, if (on) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
             )
@@ -1465,13 +1509,6 @@ class MainActivity : AppCompatActivity() {
 
     // ---- Autoswiper ----
 
-    private fun setUpAutoswiper() {
-        // Bottom-row icon: tap to choose direction, speed and loading, then start; tap again to stop.
-        findViewById<View>(R.id.btn_autoswipe).setOnClickListener {
-            if (autoRunning) setAutoswipe(false) else showAutoswipePrompt()
-        }
-    }
-
     private fun showAutoswipePrompt() {
         if (scraper.currentUrl == null) {
             Toast.makeText(this, "Open a page first", Toast.LENGTH_SHORT).show()
@@ -1523,7 +1560,7 @@ class MainActivity : AppCompatActivity() {
         autoUnchanged = 0
         autoLoadMoreClicks = 0
         if (!on) autoLoadPending = false
-        findViewById<android.widget.ImageButton>(R.id.btn_autoswipe).apply {
+        findViewById<android.widget.ImageButton?>(R.id.btn_autoswipe)?.apply {
             setImageResource(if (on) R.drawable.ic_stop else R.drawable.ic_autoswipe)
             contentDescription = if (on) "Stop the autoswiper" else "Autoswiper"
             imageTintList = android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(
@@ -1708,6 +1745,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         if (autoRunning) setAutoswipe(false)
+        if (autoClicker.state == AutoClicker.State.STOP) autoClicker.stop()
     }
 
     override fun onDestroy() {

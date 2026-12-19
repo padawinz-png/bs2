@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Video rows: highlighted while ticked, with the usual touch ripple. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#331F6FEB">
+    <item>
+        <selector>
+            <item android:state_activated="true">
+                <shape><solid android:color="#401F6FEB" /></shape>
+            </item>
+            <item><color android:color="@android:color/transparent" /></item>
+        </selector>
+    </item>
+</ripple>

@@ -18,7 +18,11 @@ import org.json.JSONArray
  */
 object ImageViewer {
     @SuppressLint("SetJavaScriptEnabled")
-    fun show(context: Context, srcs: List<String>, startIndex: Int, referer: String, userAgent: String) {
+    /**
+     * [onDelete] is called with an image's address when its red thumbs-down is pressed: the image
+     * is taken off the list and the next one shows. The green thumbs-up skips to the next image.
+     */
+    fun show(context: Context, srcs: List<String>, startIndex: Int, referer: String, userAgent: String, onDelete: ((String) -> Unit)? = null) {
         if (srcs.isEmpty()) return
         val dialog = Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val web = WebView(context).apply {
@@ -59,6 +63,26 @@ object ImageViewer {
   window.addEventListener('resize', function () { strip.scrollLeft = start * strip.clientWidth; });
   requestAnimationFrame(function () { strip.scrollLeft = start * strip.clientWidth; update(); });
   if (imgs.length < 2) count.style.display = 'none';
+  function near(c) { for (var k = c - 1; k <= c + 1; k++) { var s = strip.children[k]; if (s) s.firstChild.loading = 'eager'; } }
+  window.bsNext = function () {
+    var c = current();
+    if (c >= imgs.length - 1) return 'end';
+    near(c + 1);
+    strip.scrollTo({ left: (c + 1) * strip.clientWidth, behavior: 'smooth' });
+    return 'ok';
+  };
+  window.bsRemove = function () {
+    if (!imgs.length) return '';
+    var c = Math.min(current(), imgs.length - 1), src = imgs[c];
+    imgs.splice(c, 1);
+    strip.removeChild(strip.children[c]);
+    var n = Math.min(c, imgs.length - 1);
+    near(n);
+    strip.scrollLeft = Math.max(n, 0) * strip.clientWidth;
+    update();
+    count.style.display = imgs.length < 2 ? 'none' : '';
+    return src;
+  };
 </script></body></html>"""
         // The page URL as base, so image requests carry the referer the site expects.
         web.loadDataWithBaseURL(referer.ifBlank { srcs[start] }, html, "text/html", "utf-8", null)
@@ -70,12 +94,53 @@ object ImageViewer {
             contentDescription = "Close"
             setOnClickListener { dialog.dismiss() }
         }
+        val d = context.resources.displayMetrics.density
+        // Green thumbs-up: next image. Red thumbs-down: delete this image from the list, show the next.
+        fun thumb(icon: Int, color: Int, desc: String, onClick: () -> Unit) = ImageButton(context).apply {
+            setImageResource(icon)
+            setColorFilter(color)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.argb(170, 0, 0, 0))
+                setStroke((2 * d).toInt(), color)
+            }
+            val pad = (14 * d).toInt()
+            setPadding(pad, pad, pad, pad)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = desc
+            setOnClickListener { onClick() }
+        }
+        val up = thumb(R.drawable.ic_thumb_up, Color.rgb(67, 160, 71), "Keep, next image") {
+            web.evaluateJavascript("window.bsNext && bsNext()") { raw ->
+                if (raw?.contains("end") == true) {
+                    android.widget.Toast.makeText(context, "That was the last image", android.widget.Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+            }
+        }
+        val down = thumb(R.drawable.ic_thumb_down, Color.rgb(229, 57, 53), "Delete this image") {
+            web.evaluateJavascript("window.bsRemove && bsRemove()") { raw ->
+                val src = runCatching { org.json.JSONTokener(raw).nextValue() as? String }.getOrNull().orEmpty()
+                if (src.isBlank()) return@evaluateJavascript
+                onDelete?.invoke(src)
+                web.evaluateJavascript("imgs.length") { n -> if ((n?.toIntOrNull() ?: 0) == 0) dialog.dismiss() }
+            }
+        }
         val root = FrameLayout(context).apply {
             addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            val size = (56 * context.resources.displayMetrics.density).toInt()
+            val size = (56 * d).toInt()
             addView(close, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END).apply {
-                topMargin = (24 * context.resources.displayMetrics.density).toInt()
+                topMargin = (24 * d).toInt()
             })
+            if (onDelete != null) {
+                val big = (64 * d).toInt()
+                addView(down, FrameLayout.LayoutParams(big, big, Gravity.BOTTOM or Gravity.START).apply {
+                    marginStart = (32 * d).toInt(); bottomMargin = (64 * d).toInt()
+                })
+                addView(up, FrameLayout.LayoutParams(big, big, Gravity.BOTTOM or Gravity.END).apply {
+                    marginEnd = (32 * d).toInt(); bottomMargin = (64 * d).toInt()
+                })
+            }
         }
         dialog.setContentView(root)
         dialog.setOnDismissListener { web.destroy() }

@@ -23,6 +23,13 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:textAppearance="?attr/textAppearanceLabelSmall" />
+        <!-- Tint and frame over a ticked thumbnail, so selections are easy to see. -->
+        <View
+            android:id="@+id/sel_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_selected"
+            android:visibility="gone" />
         <CheckBox
             android:id="@+id/select"
             android:layout_width="wrap_content"

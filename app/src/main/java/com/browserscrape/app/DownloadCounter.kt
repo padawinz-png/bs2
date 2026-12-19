@@ -70,15 +70,20 @@ object DownloadCounter {
         return true
     }
 
-    /** Links a page address to a username (added to the project if it isn't there yet), for quick access. */
+    /**
+     * Links a page address to a username (added to the project if it isn't there yet), for quick access.
+     * The link is kept in [LinkedPages], so it stays when the user is deleted.
+     */
     @Synchronized
     fun setPage(c: Context, projectId: String, name: String, url: String?) {
-        val o = load(c, projectId)
-        val existed = userEntry(o, name, create = false) != null
-        val u = userEntry(o, name, create = true)!!
-        if (!existed) u.put("addedAt", System.currentTimeMillis())
-        if (url.isNullOrBlank()) u.remove("page") else u.put("page", url)
-        store(c, projectId, o)
+        if (!url.isNullOrBlank()) {
+            val o = load(c, projectId)
+            if (userEntry(o, name, create = false) == null) {
+                userEntry(o, name, create = true)!!.put("addedAt", System.currentTimeMillis())
+                store(c, projectId, o)
+            }
+        }
+        LinkedPages.set(c, projectId, name, url)
     }
 
     /**
@@ -96,7 +101,6 @@ object DownloadCounter {
         val into = existing?.let { users.optJSONObject(it).also { users.remove(existing) } } ?: JSONObject()
         listOf("images", "videos").forEach { k -> into.put(k, into.optInt(k) + from.optInt(k)) }
         listOf("lastAt", "addedAt").forEach { k -> maxOf(into.optLong(k), from.optLong(k)).takeIf { it > 0 }?.let { into.put(k, it) } }
-        if (!into.has("page") && from.has("page")) into.put("page", from.optString("page"))
         users.put(new, into)
         o.optJSONObject("last")?.let { last ->
             for (kind in listOf("images", "videos")) {
@@ -108,9 +112,10 @@ object DownloadCounter {
             }
         }
         store(c, projectId, o)
+        LinkedPages.rename(c, projectId, old, new)
     }
 
-    /** Removes a username from the project's list (its files are left alone). */
+    /** Removes a username from the project's list (its files and linked page are left alone). */
     @Synchronized
     fun deleteUser(c: Context, projectId: String, name: String) {
         val o = load(c, projectId)
@@ -140,13 +145,13 @@ object DownloadCounter {
             users.keys().forEach { name ->
                 val u = users.optJSONObject(name) ?: return@forEach
                 out[name.lowercase()] = User(name, u.optInt("images"), u.optInt("videos"), u.optLong("lastAt").takeIf { it > 0 } ?: u.optLong("addedAt"),
-                    u.optString("page").takeIf { it.isNotBlank() })
+                    LinkedPages.get(c, projectId, name))
             }
         }
         o.optJSONObject("last")?.keys()?.forEach { key ->
             val name = key.substringBeforeLast('|')
             if (name.isBlank() || name == projectFolderName.lowercase() || name in out) return@forEach
-            out[name] = User(name, -1, -1, 0)
+            out[name] = User(name, -1, -1, 0, LinkedPages.get(c, projectId, name))
         }
         return out.values.sortedByDescending { it.lastAt }
     }

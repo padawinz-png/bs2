@@ -59,6 +59,14 @@
             android:tooltipText="Select all"
             app:icon="@drawable/ic_select_all" />
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_select_mode_videos"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="Selection mode"
+            android:tooltipText="Selection mode: tap videos to tick them"
+            app:icon="@drawable/ic_select_mode" />
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_download_selected_videos"
             style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
             android:layout_width="wrap_content"
