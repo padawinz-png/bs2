@@ -1,0 +1,6 @@
+{
+  "version": "0.51.0",
+  "notes": "No longer shows up in Chrome's Share menu, and the Chrome page tracker (accessibility service) and Quick Settings tile are removed. The app now works only inside itself.",
+  "full": "BrowserScrape-full-0.51.0.apk",
+  "lite": "BrowserScrape-lite-0.51.0.apk"
+}
