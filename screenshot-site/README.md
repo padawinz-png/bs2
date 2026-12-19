@@ -2,7 +2,17 @@
 
 A small web app: open it, enter a website, and it takes a screenshot of that site and saves it.
 
-## Run it
+## Online version
+
+The `web/` folder is a version that needs no server, published to GitHub Pages at
+https://padawinz-png.github.io/bs2/ by `.github/workflows/pages.yml` on every change to `main`.
+It uses the free [Microlink](https://microlink.io) screenshot service (about 50 screenshots a day),
+saves screenshots in your browser and downloads them to your device.
+Opening `https://padawinz-png.github.io/bs2/?url=example.com` takes the screenshot right away.
+
+## Run the full version yourself
+
+The server version below uses its own headless Chromium, has no daily limit and saves files on the server.
 
 ```bash
 cd screenshot-site

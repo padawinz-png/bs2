@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Website Screenshot</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Website Screenshot</h1>
+    <p class="lead">Enter a website and the app takes a screenshot and saves it.</p>
+
+    <form id="form">
+      <input id="url" name="url" type="text" placeholder="example.com" autocomplete="url" required autofocus>
+      <button id="go" type="submit">Take screenshot</button>
+      <div class="options">
+        <label>Device
+          <select id="device">
+            <option value="desktop">Desktop (1366×768)</option>
+            <option value="laptop">Laptop (1280×800)</option>
+            <option value="tablet">Tablet (820×1180)</option>
+            <option value="phone">Phone (390×844)</option>
+          </select>
+        </label>
+        <label>Wait
+          <select id="delay">
+            <option value="0">No extra wait</option>
+            <option value="1000">1 second</option>
+            <option value="3000">3 seconds</option>
+            <option value="5000">5 seconds</option>
+          </select>
+        </label>
+        <label class="check"><input id="full" type="checkbox"> Whole page</label>
+        <label class="check"><input id="autodl" type="checkbox" checked> Also download to this device</label>
+      </div>
+    </form>
+
+    <p id="status" role="status"></p>
+
+    <section id="result" hidden>
+      <a id="resultLink" target="_blank" rel="noopener"><img id="resultImg" alt="Screenshot"></a>
+      <div class="actions">
+        <a id="resultDl" class="btn">Download</a>
+        <span id="resultInfo"></span>
+      </div>
+    </section>
+
+    <h2>Saved screenshots</h2>
+    <p id="empty" class="muted">None yet. Screenshots are saved in this browser.</p>
+    <ul id="gallery"></ul>
+
+    <footer class="muted">
+      Tip: a link like <code id="tipLink">?url=example.com</code> takes the screenshot as soon as it is opened.
+      Screenshots are made by the free <a href="https://microlink.io" target="_blank" rel="noopener">Microlink</a> service (about 50 a day).
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
