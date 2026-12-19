@@ -69,7 +69,7 @@ object Updater {
                 else -> error("GitHub answered ${conn.responseCode}.")
             }
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val apk = json.optString(if (BuildConfig.CHROME_TRACKING) "full" else "lite").takeIf { it.isNotBlank() } ?: return null
+            val apk = json.optString(BuildConfig.EDITION).takeIf { it.isNotBlank() } ?: return null
             return Release(
                 version = json.optString("version"),
                 notes = json.optString("notes"),

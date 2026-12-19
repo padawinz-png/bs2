@@ -181,9 +181,6 @@ class MainActivity : AppCompatActivity() {
         urlInput.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_GO) { scrapeInput(); true } else false
         }
-        findViewById<Button>(R.id.btn_chrome).apply {
-            if (BuildConfig.CHROME_TRACKING) setOnClickListener { scrapeChromePage() } else visibility = View.GONE
-        }
         rescrapeButton.setOnClickListener { rescrape() }
         togglePageButton.visibility = View.GONE
         exportButton.setOnClickListener { showExportMenu(it) }
@@ -199,17 +196,9 @@ class MainActivity : AppCompatActivity() {
         })
 
         if (savedInstanceState == null) {
-            val shared = intent?.action == Intent.ACTION_SEND || intent?.getBooleanExtra(EXTRA_SCRAPE_CHROME, false) == true
-            if (!shared) openProjectSite()
-            handleIntent(intent)
+            openProjectSite()
             if (AppSettings.autoUpdateCheckDue(this)) Updater.check(this, manual = false)
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleIntent(intent)
     }
 
     override fun onResume() {
@@ -1369,23 +1358,6 @@ class MainActivity : AppCompatActivity() {
         popup.show()
     }
 
-    private fun handleIntent(intent: Intent?) {
-        when {
-            intent == null -> Unit
-            intent.action == Intent.ACTION_SEND -> {
-                val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-                val url = URL_REGEX.find(shared)?.value
-                if (url != null) {
-                    urlInput.setText(url)
-                    startScrape(url)
-                } else {
-                    status.text = "No link found in what was shared."
-                }
-            }
-            intent.getBooleanExtra(EXTRA_SCRAPE_CHROME, false) -> scrapeChromePage()
-        }
-    }
-
     private fun scrapeInput() {
         val raw = urlInput.text?.toString().orEmpty().trim()
         val url = when {
@@ -1398,16 +1370,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
         startScrape(url)
-    }
-
-    private fun scrapeChromePage() {
-        val url = CurrentPage.url(this)
-        when {
-            url != null -> { urlInput.setText(url); startScrape(url) }
-            !ChromeWatcherService.isEnabled(this) ->
-                status.text = "Chrome tracking is off. Turn it on in Settings, or use Share › BrowserScrape from Chrome."
-            else -> status.text = "Open a page in Chrome first, then come back (or use the Quick Settings tile)."
-        }
     }
 
     private fun startScrape(url: String) {
@@ -1774,13 +1736,11 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val MAX_LOAD_MORE_CLICKS = 3
-        const val EXTRA_SCRAPE_CHROME = "scrape_chrome"
         private const val SWIPE_MS = 280L
         /** What the page shows, for the autoswiper without loading: address, scroll position and images on screen. */
         private const val PAGE_FINGERPRINT_JS = "(function(){var e=document.scrollingElement||document.body;" +
             "var s=[];for(var i=0;i<document.images.length&&s.length<40;i++){var m=document.images[i],r=m.getBoundingClientRect();" +
             "if(r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&r.width>40)s.push(m.currentSrc||m.src);}" +
             "return JSON.stringify([location.href,scrollX,scrollY,e?e.scrollHeight:0,s]);})()"
-        private val URL_REGEX = Regex("""https?://\S+""")
     }
 }

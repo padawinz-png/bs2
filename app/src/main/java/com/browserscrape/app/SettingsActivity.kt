@@ -43,15 +43,6 @@ class SettingsActivity : AppCompatActivity() {
                 tabsCategory.addPreference(box)
             }
 
-            if (!BuildConfig.CHROME_TRACKING) {
-                findPreference<PreferenceCategory>("chrome_category")?.let { preferenceScreen.removePreference(it) }
-            } else {
-                findPreference<Preference>("chrome_tracking")?.setOnPreferenceClickListener {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    true
-                }
-            }
-
             findPreference<Preference>("menus")?.setOnPreferenceClickListener {
                 startActivity(Intent(requireContext(), MenuEditorActivity::class.java))
                 true
@@ -70,8 +61,7 @@ class SettingsActivity : AppCompatActivity() {
             }
 
             findPreference<Preference>("check_updates")?.apply {
-                summary = "Installed version ${BuildConfig.VERSION_NAME}" +
-                    if (BuildConfig.CHROME_TRACKING) " (full)" else " (lite)"
+                summary = "Installed version ${BuildConfig.VERSION_NAME} (${BuildConfig.EDITION})"
                 setOnPreferenceClickListener {
                     Updater.check(requireActivity(), manual = true)
                     true
@@ -97,9 +87,6 @@ class SettingsActivity : AppCompatActivity() {
         override fun onResume() {
             super.onResume()
             findPreference<Preference>("clear_cache")?.let(::showCacheSize)
-            findPreference<Preference>("chrome_tracking")?.summary =
-                if (ChromeWatcherService.isEnabled(requireContext())) "On. Tap to change in Accessibility settings."
-                else "Off. Tap to turn on in Accessibility settings, so “Use Chrome page” and the Quick Settings tile work."
         }
     }
 }

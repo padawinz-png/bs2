@@ -34,13 +34,6 @@
 
     <PreferenceCategory app:key="tabs_category" app:title="Tabs to show" app:iconSpaceReserved="false" />
 
-    <PreferenceCategory app:key="chrome_category" app:title="Chrome tracking" app:iconSpaceReserved="false">
-        <Preference
-            app:key="chrome_tracking"
-            app:iconSpaceReserved="false"
-            app:title="Chrome page tracker" />
-    </PreferenceCategory>
-
     <PreferenceCategory app:title="Storage" app:iconSpaceReserved="false">
         <Preference
             app:key="clear_cache"

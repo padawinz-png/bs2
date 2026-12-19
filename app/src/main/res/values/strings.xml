@@ -1,14 +1,9 @@
 <resources>
     <string name="app_name">BrowserScrape</string>
-    <string name="share_label">Scrape page</string>
-    <string name="tile_label">Scrape Chrome page</string>
-    <string name="accessibility_label">BrowserScrape: Chrome page tracker</string>
-    <string name="accessibility_description">Reads only the address bar of Chrome so BrowserScrape can scrape the page you have open. It does not read anything you type, and it ignores every other app.</string>
     <string name="url_hint">Page URL</string>
     <string name="selector_hint">CSS selector (optional), e.g. .price, h2 a</string>
     <string name="scrape">Scrape</string>
     <string name="rescrape">Re-scrape view</string>
-    <string name="use_chrome">Use Chrome page</string>
     <string name="show_page">Show page</string>
     <string name="hide_page">Hide page</string>
     <string name="enable_tracker">Turn on Chrome tracking</string>

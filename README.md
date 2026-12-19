@@ -1,14 +1,10 @@
 # BrowserScrape
 
-Android app that scrapes the web page you have open in Chrome.
+Android app that scrapes web pages inside its own built-in browser.
 
-## How it gets the Chrome page
+## Self-contained
 
-Android doesn't let one app read another app's web page directly, so there are two routes:
-
-1. **Share (always works):** in Chrome tap ⋮ › Share › **Scrape page (BrowserScrape)**. The app opens and scrapes that URL.
-2. **Chrome tracking (optional, no sharing needed):** turn on *BrowserScrape: Chrome page tracker* in Settings › Accessibility. It reads only Chrome's address bar. Then either tap **Use Chrome page** in the app, or add the **Scrape Chrome page** Quick Settings tile and tap it while you're in Chrome.
-   - On Android 13+ for a sideloaded APK, first open Settings › Apps › BrowserScrape › ⋮ › *Allow restricted settings*, or the toggle stays greyed out.
+The app works only inside itself: open a page by typing its address or through a project. Since 0.51.0 it no longer appears in Chrome's (or any app's) Share menu, has no accessibility service and no Quick Settings tile.
 
 ## What it scrapes
 
@@ -38,8 +34,7 @@ In a project whose base URL is instagram.com, the **Video** tab is replaced by t
 
 ## Editions
 
-- **full**: everything, including Chrome tracking (accessibility service + Quick Settings tile).
-- **lite**: share-only, no accessibility service. Use this if Play Protect blocks the full APK.
+- **full** and **lite** are identical since 0.51.0. Both are still built so existing installs of either keep updating.
 
 Build with `./gradlew assembleFullDebug` or `./gradlew assembleLiteDebug`.
 
@@ -137,7 +132,6 @@ The pick icon (left of the settings gear) turns on pick mode: tap anything on th
 
 The gear next to the URL field opens Settings:
 - tick which of Summary, Images and Video appear in the tab bar
-- (full edition) turn Chrome tracking on
 - identify as Google Chrome 159 for Android instead of an app's built-in browser (on by default); Summary shows the spoofed browser, the real one, and what the website reads
 - clear the cache (cached pages and temporary files; projects, sign-ins and downloads are kept)
 - check for updates, or let the app check automatically once a day
@@ -165,14 +159,12 @@ Or open the folder in Android Studio and press Run.
 
 | File | Role |
 |---|---|
-| `MainActivity.kt` | UI, share-intent handling, tabs, export menu |
+| `MainActivity.kt` | UI, tabs, export menu |
 | `WebScraper.kt` | Loads the page in a WebView, waits for it to settle, runs `extract.js` |
 | `assets/extract.js` | The in-page extraction logic |
 | `ScrapeResult.kt` | Formats results per tab and builds CSVs |
 | `Exporter.kt` | Writes files and opens the share sheet |
-| `ChromeWatcherService.kt` | Optional accessibility service that tracks Chrome's current URL |
-| `ScrapeTileService.kt` | Quick Settings tile |
-| `CurrentPage.kt` | Stores the last Chrome URL |
+| `CurrentPage.kt` | Turns a typed address into a full URL |
 | `UsersActivity.kt` | The users window (Users and Linked pages tabs) |
 | `LinkedPages.kt` | Pages linked to usernames, kept when a user is deleted |
 | `MenuConfig.kt` / `MenuEditorActivity.kt` | Top and bottom menu icons and dropdowns, and their editor |

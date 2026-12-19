@@ -21,8 +21,8 @@ android {
         applicationId = "com.browserscrape.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 72
-        versionName = "0.50.2"
+        versionCode = 73
+        versionName = "0.51.0"
         // Where the app looks for updates: update.json plus the APKs, on the repo's "updates" branch.
         // The repo must be public, since the app can't sign in to GitHub.
         buildConfigField("String", "UPDATE_BASE_URL", "\"https://raw.githubusercontent.com/padawinz-png/bs2/updates/\"")
@@ -41,17 +41,17 @@ android {
         }
     }
 
-    // "full" includes Chrome tracking (accessibility service + Quick Settings tile).
-    // "lite" is share-only and has no accessibility service, which Play Protect is less likely to block.
+    // Two editions are still built so installed copies of either keep receiving updates.
+    // They are now identical: the app no longer hooks into Chrome or the rest of the phone.
     flavorDimensions += "edition"
     productFlavors {
         create("full") {
             dimension = "edition"
-            buildConfigField("boolean", "CHROME_TRACKING", "true")
+            buildConfigField("String", "EDITION", "\"full\"")
         }
         create("lite") {
             dimension = "edition"
-            buildConfigField("boolean", "CHROME_TRACKING", "false")
+            buildConfigField("String", "EDITION", "\"lite\"")
         }
     }
 
