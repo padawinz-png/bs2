@@ -92,7 +92,18 @@ class MainActivity : AppCompatActivity() {
     private var autoUnchanged = 0
     /** "Load more" clicks in a row that brought nothing new (vertical autoswiper). */
     private var autoLoadMoreClicks = 0
-    private val autoClicker by lazy { AutoClicker(this, webView) { refreshMenuStates() } }
+    private val autoClicker by lazy {
+        AutoClicker(this, webView, onStateChanged = { refreshMenuStates() }) { done ->
+            // "Load after every click": the same as the Load button, then tell the clicker it's done.
+            if (scraper.currentUrl == null) { done(); return@AutoClicker }
+            autoClickLoadDone = done
+            mergeImagesOnNextResult = true
+            setBusy(true)
+            scraper.scrapeCurrent(selector(), ::onScraped)
+        }
+    }
+    /** The autoclicker's Load waiting for its result. */
+    private var autoClickLoadDone: (() -> Unit)? = null
     private val loadMoreScript by lazy { assets.open("loadmore.js").bufferedReader().use { it.readText() } }
     private val igSelectScript by lazy { assets.open("igselect.js").bufferedReader().use { it.readText() } }
     private val pickScript by lazy { assets.open("pick.js").bufferedReader().use { it.readText() } }
@@ -1414,6 +1425,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onScraped(r: Result<JSONObject>) {
         setBusy(false)
+        autoClickLoadDone?.let { done -> autoClickLoadDone = null; webView.post(done) }
         rescrapeButton.isEnabled = true
         val merging = mergeImagesOnNextResult
         val collecting = collectH6AfterScrape

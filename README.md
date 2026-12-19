@@ -109,6 +109,7 @@ Then press **Start**. While it runs the icon becomes ■; tap it to stop. Your l
 The target icon in the bottom row (by default). It opens its settings:
 - **Click interval:** a number, and ms, sec or min.
 - **Stop after:** **Loop** (until you press Stop), or an **Amount of time** (mm:ss) and/or a number of **Cycles** (clicks); with Loop off it stops at whichever comes first.
+- **Load after every click:** when ticked, each round is: click, wait the **Delay before Load** (a number, and ms, sec or min), Load the page (like the Load button: new images and videos are added), and when the Load has finished, wait the click interval before the next click. The bar shows "loading" meanwhile. If a Load doesn't finish within 30 seconds, clicking carries on.
 
 **Activate** closes the settings and shows a floating bar at the top of the page with one button that steps through:
 1. **Activate:** draws a target in the middle of the page. Drag it where you want to click.

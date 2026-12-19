@@ -43,11 +43,18 @@ class AutoClicker(
     private val webView: WebView,
     /** Called when the clicker opens, closes or changes state, so the menu icon can follow. */
     private val onStateChanged: () -> Unit,
+    /** Loads the page (like the Load button) and calls back when the load has finished. */
+    private val loadPage: (done: () -> Unit) -> Unit,
 ) {
     enum class State(val button: String) { ACTIVATE("Activate"), SELECT("Select"), READY("Ready"), STOP("Stop") }
 
-    data class Config(val interval: Long, val unit: IntervalUnit, val loop: Boolean, val timeLimitSec: Long, val cycles: Int) {
+    data class Config(
+        val interval: Long, val unit: IntervalUnit, val loop: Boolean, val timeLimitSec: Long, val cycles: Int,
+        /** Load the page after every click, [loadDelay] [loadUnit] after the click. */
+        val loadAfter: Boolean = false, val loadDelay: Long = 1, val loadUnit: IntervalUnit = IntervalUnit.SEC,
+    ) {
         val intervalMs: Long get() = (interval * unit.ms).coerceAtLeast(MIN_INTERVAL_MS)
+        val loadDelayMs: Long get() = (loadDelay * loadUnit.ms).coerceAtLeast(0)
     }
 
     enum class IntervalUnit(val label: String, val ms: Long) { MS("ms", 1), SEC("sec", 1000), MIN("min", 60_000) }
@@ -87,6 +94,9 @@ class AutoClicker(
             loop = p.getBoolean("autoclick_loop", true),
             timeLimitSec = p.getLong("autoclick_time", 0),
             cycles = p.getInt("autoclick_cycles", 0),
+            loadAfter = p.getBoolean("autoclick_load", false),
+            loadDelay = p.getLong("autoclick_load_delay", 1),
+            loadUnit = runCatching { IntervalUnit.valueOf(p.getString("autoclick_load_unit", "SEC")!!) }.getOrDefault(IntervalUnit.SEC),
         )
     }
 
@@ -98,6 +108,9 @@ class AutoClicker(
             .putBoolean("autoclick_loop", c.loop)
             .putLong("autoclick_time", c.timeLimitSec)
             .putInt("autoclick_cycles", c.cycles)
+            .putBoolean("autoclick_load", c.loadAfter)
+            .putLong("autoclick_load_delay", c.loadDelay)
+            .putString("autoclick_load_unit", c.loadUnit.name)
             .apply()
     }
 
@@ -150,8 +163,28 @@ class AutoClicker(
         }
         box.addView(field("Amount of time", time))
         box.addView(field("Cycles", cycles))
+        box.addView(label("Load"))
+        val loadAfter = CheckBox(activity).apply { text = "Load after every click"; isChecked = c.loadAfter }
+        box.addView(loadAfter)
+        val loadRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val loadDelay = EditText(activity).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(c.loadDelay.toString())
+            setSelectAllOnFocus(true)
+        }
+        val loadUnit = Spinner(activity).apply {
+            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, IntervalUnit.entries.map { it.label })
+            setSelection(c.loadUnit.ordinal)
+        }
+        loadRow.addView(TextView(activity).apply { text = "Delay before Load"; minWidth = px(130) })
+        loadRow.addView(loadDelay, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        loadRow.addView(loadUnit)
+        box.addView(loadRow)
+        fun applyLoad() { loadDelay.isEnabled = loadAfter.isChecked; loadUnit.isEnabled = loadAfter.isChecked }
+        loadAfter.setOnCheckedChangeListener { _, _ -> applyLoad() }
+        applyLoad()
         box.addView(TextView(activity).apply {
-            text = "With Loop off, it stops at whichever comes first. Clicks go to the page in the app."
+            text = "With Loop off, it stops at whichever comes first. With Load on, each round is: click, wait the delay, Load (adds new images and videos), then wait the interval. Clicks go to the page in the app."
             setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall)
             setPadding(0, px(8), 0, 0)
         })
@@ -175,7 +208,10 @@ class AutoClicker(
                 Toast.makeText(activity, "Tick Loop, or give an amount of time or a number of cycles", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            save(Config(n, IntervalUnit.entries[unit.selectedItemPosition], loop.isChecked, timeSec ?: 0, cyc))
+            val ld = loadDelay.text.toString().trim().toLongOrNull()
+            if (loadAfter.isChecked && (ld == null || ld < 0)) { loadDelay.error = "Enter the delay before Load"; return@setOnClickListener }
+            save(Config(n, IntervalUnit.entries[unit.selectedItemPosition], loop.isChecked, timeSec ?: 0, cyc,
+                loadAfter.isChecked, ld ?: 1, IntervalUnit.entries[loadUnit.selectedItemPosition]))
             dialog.dismiss()
             if (state == State.ACTIVATE) { open(); activate() } else updateStatus()
         }
@@ -294,7 +330,13 @@ class AutoClicker(
         setState(State.READY)
     }
 
+    /** Changes with every start, so callbacks from an earlier run are ignored. */
+    private var runId = 0
+    private var loading = false
+
     private fun start() {
+        runId++
+        loading = false
         clicks = 0
         startedAt = SystemClock.uptimeMillis()
         setState(State.STOP)
@@ -314,7 +356,25 @@ class AutoClicker(
             click()
             clicks++
             updateStatus()
-            handler.postDelayed(this, c.intervalMs)
+            if (!c.loadAfter) { handler.postDelayed(this, c.intervalMs); return }
+            // Click, wait, Load, and only then wait the interval for the next click.
+            val round = runId
+            handler.postDelayed({
+                if (state != State.STOP || round != runId) return@postDelayed
+                loading = true
+                updateStatus()
+                var finished = false
+                val next = {
+                    if (!finished && state == State.STOP && round == runId) {
+                        finished = true
+                        loading = false
+                        updateStatus()
+                        handler.postDelayed(this, c.intervalMs)
+                    }
+                }
+                handler.postDelayed(next, LOAD_TIMEOUT_MS) // go on even if a load never answers
+                loadPage { handler.post(next) }
+            }, c.loadDelayMs)
         }
     }
 
@@ -334,7 +394,9 @@ class AutoClicker(
 
     /** Stops clicking and goes back to Activate (the bar stays; ✕ closes it). */
     fun stop() {
-        handler.removeCallbacks(tick)
+        runId++
+        loading = false
+        handler.removeCallbacks(tick) // a click's finger-up still goes out; pending Loads see the new runId
         target?.visibility = View.GONE
         setState(State.ACTIVATE)
     }
@@ -364,8 +426,9 @@ class AutoClicker(
         statusText?.text = when (state) {
             State.ACTIVATE -> "Autoclicker\n$every"
             State.SELECT -> "Drag the target,\nthen Select"
-            State.READY -> "Target locked\n$every"
-            State.STOP -> "$clicks click${if (clicks == 1) "" else "s"} · ${formatTime(SystemClock.uptimeMillis() - startedAt)}\n" +
+            State.READY -> "Target locked\n$every" + if (c.loadAfter) ", Load after each" else ""
+            State.STOP -> "$clicks click${if (clicks == 1) "" else "s"} · ${formatTime(SystemClock.uptimeMillis() - startedAt)}" +
+                (if (loading) " · loading" else "") + "\n" +
                 if (c.loop) "loop" else listOfNotNull(
                     c.timeLimitSec.takeIf { it > 0 }?.let { "until ${formatTime(it * 1000)}" },
                     c.cycles.takeIf { it > 0 }?.let { "max $it" },
@@ -403,6 +466,7 @@ class AutoClicker(
     companion object {
         private const val TARGET_DP = 64
         private const val MIN_INTERVAL_MS = 20L
+        private const val LOAD_TIMEOUT_MS = 30_000L
 
         fun formatTime(ms: Long): String {
             val s = ms / 1000
