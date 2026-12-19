@@ -8,14 +8,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MenuAndClickerTest {
-    @Test fun menusNeverLoseSettingsOrRepeatAFunction() {
+    @Test fun menusKeepSettingsAndAllowAFunctionInAndOutOfADropdown() {
         val m = MenuConfig.fixUp(MenuConfig.Menus(
-            top = listOf(Entry.Single(Action.REFRESH), Entry.Group("Tools", "more", listOf(Action.REFRESH, Action.PICK))),
-            bottom = listOf(Entry.Single(Action.PICK), Entry.Group("Empty", "star", emptyList())),
+            top = listOf(Entry.Single(Action.REFRESH), Entry.Group("Tools", "more", listOf(Action.REFRESH, Action.PICK, Action.PICK))),
+            bottom = listOf(Entry.Single(Action.REFRESH), Entry.Single(Action.PICK), Entry.Group("Empty", "star", emptyList())),
         ))
-        assertEquals(listOf(Entry.Single(Action.REFRESH), Entry.Group("Tools", "more", listOf(Action.PICK)), Entry.Single(Action.SETTINGS)), m.top)
-        assertEquals(emptyList<Entry>(), m.bottom)
+        assertEquals(listOf(Entry.Single(Action.REFRESH), Entry.Group("Tools", "more", listOf(Action.REFRESH, Action.PICK)), Entry.Single(Action.SETTINGS)), m.top)
+        assertEquals(listOf<Entry>(Entry.Single(Action.PICK)), m.bottom)
         assertTrue(Action.AUTOCLICK in m.unplaced())
+        // Settings only inside a dropdown still counts.
+        val g = MenuConfig.fixUp(MenuConfig.Menus(listOf(Entry.Group("G", "more", listOf(Action.SETTINGS))), emptyList()))
+        assertEquals(1, g.top.size)
     }
 
     @Test fun defaultMenusShowEveryOldIconAndTheAutoclicker() {

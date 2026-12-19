@@ -99,10 +99,10 @@ Then press **Start**. While it runs the icon becomes ■; tap it to stop. Your l
 ## Top and bottom menus
 
 **Settings › Top and bottom menus** chooses the icons of the top menu (next to the project button) and the bottom menu (next to the tabs):
-- the arrows change the order, ✕ takes an icon off (it's listed under **Not shown**, where + puts it back), ⇅ moves it to the other menu or into a dropdown,
-- **Add icon** adds a function that isn't shown, **New dropdown** makes a dropdown icon: give it a name, pick one of six icons and tick the functions it holds (ticked functions move into it). Tapping a dropdown in the menu lists its functions with their icons (with their state, e.g. "Stop the autoswiper") and runs the one you tap. ✎ edits a dropdown, ✕ deletes it and puts its functions back as their own icons,
+- the arrows change the order, ✕ takes an icon off (once a function is nowhere it's listed under **Not shown**, where + puts it back), ⇅ moves it to the other menu or into a dropdown, or copies it into a dropdown while keeping it where it is,
+- **Add icon** adds a function that isn't shown, **New dropdown** makes a dropdown icon: give it a name, pick one of six icons and tick the functions it holds. Ticked functions are copied in: they keep their own icons and stay in other dropdowns, so a function can be both an icon of its own and in one or more dropdowns. Tapping a dropdown in the menu lists its functions with their icons (with their state, e.g. "Stop the autoswiper") and runs the one you tap. ✎ edits a dropdown, ✕ deletes it and puts its functions back as their own icons,
 - functions: Refresh, Users, Linked pages, Pick tool, Settings, Autoswiper, Autoclicker, Show only the tabs, Taller bottom panel, Full screen, and Edit menus (opens this screen),
-- each function is in one place at most. Settings can be moved (also into a dropdown) but not taken off, so the screen stays reachable. **Reset** (top right) brings back the original menus.
+- a function has at most one icon of its own (in either menu), plus any number of dropdowns. Settings can be moved (also into a dropdown) but not taken off its last place, so the screen stays reachable. **Reset** (top right) brings back the original menus.
 
 ## Autoclicker
 

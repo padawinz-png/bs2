@@ -93,11 +93,11 @@ class MenuEditorActivity : AppCompatActivity() {
     private fun groups(): List<Pair<String, Group>> =
         top.filterIsInstance<Group>().map { "top menu" to it } + bottom.filterIsInstance<Group>().map { "bottom menu" to it }
 
-    /** Takes [a] out of wherever it is. */
-    private fun remove(a: Action) {
-        top.remove(a); bottom.remove(a)
-        (top + bottom).filterIsInstance<Group>().forEach { it.items.remove(a) }
-    }
+    /** Functions that have their own icon in either menu (at most once each). */
+    private fun singles(): Set<Action> = (top + bottom).filterIsInstance<Action>().toSet()
+
+    /** How many places [a] is in (its own icon plus dropdowns). */
+    private fun occurrences(a: Action) = (top + bottom).sumOf { if (it is Group) it.items.count { x -> x == a } else if (it == a) 1 else 0 }
 
     private fun placed(): Set<Action> = (top + bottom).flatMap { if (it is Group) it.items else listOf(it as Action) }.toSet()
 
@@ -149,7 +149,7 @@ class MenuEditorActivity : AppCompatActivity() {
     private fun render() {
         list.removeAllViews()
         list.addView(TextView(this).apply {
-            text = "Order the icons with the arrows, move them between the menus or into a dropdown with ⇅, and take them off with ✕. Settings can't be taken off, so this screen stays reachable. Changes show when you go back."
+            text = "Order the icons with the arrows, move or copy them between the menus and dropdowns with ⇅, and take them off with ✕. A function can have its own icon and also be in dropdowns. Settings can't be taken off its last place, so this screen stays reachable. Changes show when you go back."
             setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
             setPadding(0, px(8), 0, 0)
         })
@@ -173,8 +173,8 @@ class MenuEditorActivity : AppCompatActivity() {
             val down = iconButton(R.drawable.ic_arrow_down, "Move down", i < menu.size - 1) { swap(menu, i, i + 1) }
             when (e) {
                 is Action -> list.addView(row(e.icon, e.label, 0, up, down,
-                    iconButton(R.drawable.ic_swap, "Move ${e.label}") { v -> moveMenu(v, e) },
-                    iconButton(R.drawable.ic_close, "Take ${e.label} off", e != Action.SETTINGS) { remove(e); changed() }))
+                    iconButton(R.drawable.ic_swap, "Move ${e.label}") { v -> showChoices(v, destinations(e) { menu.remove(e) }) },
+                    iconButton(R.drawable.ic_close, "Take ${e.label} off", e != Action.SETTINGS || occurrences(e) > 1) { menu.remove(e); changed() }))
                 is Group -> {
                     list.addView(row(MenuConfig.groupIcon(e.icon), "${e.name}  ▾", 0, up, down,
                         iconButton(R.drawable.ic_edit, "Edit dropdown ${e.name}") { editGroup(e, menu) },
@@ -183,8 +183,8 @@ class MenuEditorActivity : AppCompatActivity() {
                         list.addView(row(a.icon, a.label, 28,
                             iconButton(R.drawable.ic_arrow_up, "Move up", j > 0) { e.items.add(j - 1, e.items.removeAt(j)); changed() },
                             iconButton(R.drawable.ic_arrow_down, "Move down", j < e.items.size - 1) { e.items.add(j + 1, e.items.removeAt(j)); changed() },
-                            iconButton(R.drawable.ic_swap, "Move ${a.label}") { v -> moveMenu(v, a) },
-                            iconButton(R.drawable.ic_close, "Take ${a.label} off", a != Action.SETTINGS) { remove(a); changed() }))
+                            iconButton(R.drawable.ic_swap, "Move ${a.label}") { v -> showChoices(v, destinations(a, e) { e.items.remove(a) }) },
+                            iconButton(R.drawable.ic_close, "Take ${a.label} out of the dropdown", a != Action.SETTINGS || occurrences(a) > 1) { e.items.remove(a); changed() }))
                     }
                 }
             }
@@ -208,14 +208,26 @@ class MenuEditorActivity : AppCompatActivity() {
         changed()
     }
 
-    /** Destinations for a function: either menu (as its own icon) or any dropdown. */
-    private fun destinations(a: Action?): List<Pair<String, () -> Unit>> {
+    /**
+     * Where a function can go: either menu as its own icon (if it hasn't one yet) or any dropdown
+     * that doesn't hold it. [takeOut] removes it from where it is now (a move); null adds a copy.
+     * A function can be both an icon of its own and in dropdowns.
+     */
+    private fun destinations(a: Action, from: Group? = null, takeOut: (() -> Unit)? = null): List<Pair<String, () -> Unit>> {
         val out = mutableListOf<Pair<String, () -> Unit>>()
-        if (a == null || a !in top) out += "Top menu (own icon)" to { a?.let(::remove); a?.let { top.add(it) } }
-        if (a == null || a !in bottom) out += "Bottom menu (own icon)" to { a?.let(::remove); a?.let { bottom.add(it) } }
-        groups().forEach { (where, g) ->
-            if (a == null || a !in g.items) out += "Into dropdown “${g.name}” ($where)" to { a?.let(::remove); a?.let { g.items.add(it) } }
+        val single = a in singles()
+        val isSingleHere = takeOut != null && from == null
+        if (!single || isSingleHere) {
+            if (!(isSingleHere && a in top)) out += "Top menu (own icon)" to { takeOut?.invoke(); top.add(a) }
+            if (!(isSingleHere && a in bottom)) out += "Bottom menu (own icon)" to { takeOut?.invoke(); bottom.add(a) }
         }
+        groups().forEach { (where, g) ->
+            if (a !in g.items) {
+                out += "Into dropdown “${g.name}” ($where)" to { takeOut?.invoke(); g.items.add(a) }
+                if (takeOut != null) out += "Copy into “${g.name}” ($where), keep here" to { g.items.add(a) }
+            }
+        }
+        if (from != null && single) out += "Out of the dropdown (it has its own icon already)" to { takeOut?.invoke() }
         return out
     }
 
@@ -226,14 +238,12 @@ class MenuEditorActivity : AppCompatActivity() {
         popup.show()
     }
 
-    private fun moveMenu(anchor: View, a: Action) = showChoices(anchor, destinations(a))
-
     private fun addMenu(anchor: View, a: Action) = showChoices(anchor, destinations(a))
 
     private fun addIconTo(anchor: View, menu: MutableList<Any>) {
-        val hidden = Action.entries.filter { it !in placed() }
+        val hidden = Action.entries.filter { it !in singles() }
         if (hidden.isEmpty()) {
-            android.widget.Toast.makeText(this, "Every function is already in a menu. Move one with ⇅.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "Every function already has its own icon. Move one with ⇅.", android.widget.Toast.LENGTH_LONG).show()
             return
         }
         val popup = PopupMenu(this, anchor)
@@ -245,12 +255,13 @@ class MenuEditorActivity : AppCompatActivity() {
     private fun deleteGroup(g: Group, menu: MutableList<Any>) {
         MaterialAlertDialogBuilder(this)
             .setTitle("Delete the dropdown “${g.name}”?")
-            .setMessage("Its functions go back to the menu as their own icons.")
+            .setMessage("Its functions that have no icon of their own go back to the menu as their own icons.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 val i = menu.indexOf(g)
                 menu.remove(g)
-                menu.addAll(i.coerceAtLeast(0), g.items)
+                val own = singles()
+                menu.addAll(i.coerceAtLeast(0), g.items.filter { it !in own })
                 changed()
             }
             .show()
@@ -283,7 +294,7 @@ class MenuEditorActivity : AppCompatActivity() {
         refreshIcons(icons)
         box.addView(icons)
         box.addView(TextView(this).apply {
-            text = "Functions in it (ticked ones are moved into it)"
+            text = "Functions in it (they also stay where they are now)"
             setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge)
             setPadding(0, px(12), 0, 0)
         })
@@ -305,13 +316,9 @@ class MenuEditorActivity : AppCompatActivity() {
                     return@setPositiveButton
                 }
                 val target = g ?: Group("", icon, mutableListOf()).also { menu.add(it) }
-                // Unticked ones leave the dropdown as their own icons in the same menu.
-                val dropped = target.items.filter { it !in chosen }
-                chosen.forEach { if (it !in target.items) remove(it) }
+                // Functions are copied in: they keep their own icons and other dropdowns.
                 target.items.removeAll { it !in chosen }
                 chosen.forEach { if (it !in target.items) target.items.add(it) }
-                val host = if (target in top) top else if (target in bottom) bottom else menu
-                dropped.forEach { host.add(host.indexOf(target) + 1, it) }
                 target.name = name.text.toString().trim().ifEmpty { "Menu" }
                 target.icon = icon
                 changed()

@@ -7,8 +7,8 @@ import org.json.JSONObject
 /**
  * Which icons the top menu (next to the project button) and the bottom menu (next to the tabs)
  * show, in what order, and custom dropdown icons that group several functions under one icon.
- * Each function appears at most once. Settings can be moved but never removed, so this screen can
- * always be reached.
+ * A function has at most one icon of its own but can also be in any number of dropdowns. Settings
+ * can be moved but never removed, so this screen can always be reached.
  */
 object MenuConfig {
     private const val KEY = "menu_config"
@@ -71,18 +71,23 @@ object MenuConfig {
 
     fun reset(c: Context) = AppSettings.prefs(c).edit().remove(KEY).apply()
 
-    /** No function twice, no empty dropdowns, and Settings always somewhere (added to the top menu if missing). */
+    /**
+     * At most one own icon per function (across both menus), no function twice in one dropdown,
+     * no empty dropdowns, and Settings always somewhere (added to the top menu if missing).
+     * A function may have its own icon and also be in dropdowns.
+     */
     fun fixUp(m: Menus): Menus {
-        val seen = HashSet<Action>()
+        val singles = HashSet<Action>()
         fun clean(list: List<Entry>): List<Entry> = list.mapNotNull { e ->
             when (e) {
-                is Entry.Single -> if (seen.add(e.action)) e else null
-                is Entry.Group -> e.copy(items = e.items.filter { seen.add(it) }).takeIf { it.items.isNotEmpty() }
+                is Entry.Single -> if (singles.add(e.action)) e else null
+                is Entry.Group -> e.copy(items = e.items.distinct()).takeIf { it.items.isNotEmpty() }
             }
         }
         val top = clean(m.top)
         val bottom = clean(m.bottom)
-        return if (Action.SETTINGS in seen) Menus(top, bottom) else Menus(top + Entry.Single(Action.SETTINGS), bottom)
+        val menus = Menus(top, bottom)
+        return if (Action.SETTINGS in menus.placed()) menus else Menus(top + Entry.Single(Action.SETTINGS), bottom)
     }
 
     private fun parse(a: JSONArray?): List<Entry> {
