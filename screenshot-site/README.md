@@ -28,6 +28,7 @@ Then open http://localhost:3000.
 - **Form:** type an address (e.g. `example.com`), pick a device size, optional extra wait and whole-page capture, and press **Take screenshot**. The image is saved on the server and, if *Also download to this device* is ticked, downloaded to your browser too.
 - **Open a link and it happens:** `http://localhost:3000/?url=example.com` takes the screenshot as soon as the page is visited. Options: `&device=phone|tablet|laptop|desktop`, `&full=1`, `&delay=3000`, `&download=0`.
 - **Direct image link:** `http://localhost:3000/shot?url=example.com` takes and saves the screenshot, then shows the PNG (add `&download=1` to download it). Same options as above, with `full` and `delay`.
+- **Default website:** open *Default website*, type a site and press **Save as default**. From then on, opening the page takes a screenshot of it straight away with your saved options, no buttons needed (a `?url=` link still wins). This is saved per browser. To set one for every visitor, put it in `web/config.js` (online version) or start the server with `DEFAULT_URL=example.com`.
 - **Saved screenshots** are listed below the form with Download, Retake and Delete.
 
 Files go to `screenshot-site/screenshots/` as `<site>_<date>_<time>_<id>.png`, with a `.json` file beside each (address, page title, time).

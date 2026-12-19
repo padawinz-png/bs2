@@ -102,7 +102,38 @@ form.addEventListener('submit', (e) => {
   takeShot(url);
 });
 
-// Opening /?url=example.com takes the screenshot right away.
+// Default website: saved in this browser (or set for everyone in config.js /
+// the DEFAULT_URL server setting). Opening the page screenshots it right away.
+// Options are remembered too, so the automatic screenshot uses them.
+const PREF_KEY = 'screenshot-prefs';
+const prefs = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+const siteDefault = (window.SCREENSHOT_CONFIG && window.SCREENSHOT_CONFIG.defaultUrl) || '';
+const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+if (prefs.device) $('device').value = prefs.device;
+if (prefs.delay != null) $('delay').value = prefs.delay;
+if (prefs.full != null) $('full').checked = prefs.full;
+if (prefs.autodl != null) $('autodl').checked = prefs.autodl;
+for (const [id, key, prop] of [['device', 'device', 'value'], ['delay', 'delay', 'value'], ['full', 'full', 'checked'], ['autodl', 'autodl', 'checked']]) {
+  $(id).addEventListener('change', () => { prefs[key] = $(id)[prop]; savePrefs(); });
+}
+function defaultUrl() { return prefs.defaultUrl || siteDefault; }
+function showDefault() {
+  const d = defaultUrl();
+  $('defaultShow').textContent = d ? d + (prefs.defaultUrl ? '' : ' (set for this site)') : 'none';
+  $('defaultUrl').value = prefs.defaultUrl || '';
+}
+$('defaultSave').onclick = () => {
+  const v = $('defaultUrl').value.trim();
+  if (!v) return;
+  prefs.defaultUrl = v; savePrefs(); showDefault();
+  setStatus(`Default saved. Opening this page will now screenshot ${v} automatically.`);
+};
+$('defaultClear').onclick = () => {
+  delete prefs.defaultUrl; savePrefs(); showDefault();
+  setStatus(siteDefault ? `Your default is cleared; the site default ${siteDefault} applies.` : 'Default cleared.');
+};
+showDefault();
+
 // Optional: &device=phone&full=1&delay=3000&download=0
 const params = new URLSearchParams(location.search);
 if (params.get('device')) $('device').value = params.get('device');
@@ -111,7 +142,9 @@ if (params.get('full')) $('full').checked = params.get('full') === '1';
 if (params.get('download')) $('autodl').checked = params.get('download') !== '0';
 $('tipLink').textContent = location.origin + '/?url=example.com';
 loadGallery();
-if (params.get('url')) {
-  urlIn.value = params.get('url');
-  takeShot(params.get('url'));
+// Opening ?url=... (or the page with a default website set) takes the screenshot right away.
+const autoUrl = params.get('url') || defaultUrl();
+if (autoUrl) {
+  urlIn.value = autoUrl;
+  takeShot(autoUrl);
 }

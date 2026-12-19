@@ -29,3 +29,9 @@ button:disabled { background: #9db3ef; cursor: progress; }
 #gallery .row button.del { color: #c62828; margin-left: auto; }
 footer { margin-top: 40px; font-size: 14px; }
 code { background: #e9ebef; padding: 1px 5px; border-radius: 4px; }
+#defaultBox { margin-top: 16px; background: #fff; border-radius: 8px; padding: 10px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.1); font-size: 15px; }
+#defaultBox summary { cursor: pointer; }
+#defaultBox p { margin: 8px 0; font-size: 14px; }
+.defrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.defrow input { flex: 1; min-width: 180px; padding: 8px 10px; font-size: 15px; border: 1px solid #c9ccd1; border-radius: 6px; }
+.defrow button { padding: 8px 14px; font-size: 15px; }

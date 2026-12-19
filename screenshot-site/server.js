@@ -191,6 +191,10 @@ const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url, 'http://localhost');
   const p = reqUrl.pathname;
   try {
+    if (req.method === 'GET' && p === '/config.js') {
+      const cfg = { defaultUrl: process.env.DEFAULT_URL || '' };
+      return send(res, 200, `window.SCREENSHOT_CONFIG = ${JSON.stringify(cfg)};\n`, TYPES['.js']);
+    }
     if (req.method === 'GET' && STATIC[p]) {
       const f = path.join(PUBLIC_DIR, STATIC[p]);
       return send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)]);
