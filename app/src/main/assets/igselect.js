@@ -17,6 +17,25 @@
     box.style.borderColor = on ? '#1877F2' : '#fff';
   }
 
+  // Where the post's picture can actually be seen on its right: the grid's last column can run past
+  // the screen or a clipping container, which hid a box pinned to the link's right edge.
+  function place(box, a) {
+    var r = a.getBoundingClientRect();
+    if (!r.width) return;
+    var right = Math.min(r.right, document.documentElement.clientWidth || window.innerWidth);
+    var img = a.querySelector('img');
+    if (img) { var ir = img.getBoundingClientRect(); if (ir.width && ir.right > r.left + 30) right = Math.min(right, ir.right); }
+    for (var el = a.parentElement; el && el !== document.body; el = el.parentElement) {
+      var cs = getComputedStyle(el);
+      if (cs.overflowX !== 'visible' || cs.overflow !== 'visible') {
+        var er = el.getBoundingClientRect();
+        if (er.width) right = Math.min(right, er.right);
+      }
+    }
+    var left = Math.max(6, Math.round(right - r.left - 30));
+    if (box.style.left !== left + 'px') { box.style.left = left + 'px'; box.style.right = 'auto'; }
+  }
+
   function onProfile() { return location.pathname.length > 1 && !NOT_PROFILE.test(location.pathname); }
 
   function addBoxes() {
@@ -44,6 +63,7 @@
         a.appendChild(box);
       }
       box.setAttribute('data-code', code);
+      place(box, a);
       style(box, window.__bsIgSel.indexOf(code) >= 0);
     });
     allButton();
@@ -81,6 +101,7 @@
   }
   window.__bsIgSelRefresh = addBoxes;
   window.__bsIgSelClear = function () { window.__bsIgSel = []; addBoxes(); };
+  window.addEventListener('resize', schedule);
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
   addBoxes();
 })();

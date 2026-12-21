@@ -760,6 +760,8 @@ class MainActivity : AppCompatActivity() {
         val columns = maxOf(3, (resources.displayMetrics.widthPixels / resources.displayMetrics.density / 120).toInt())
         imageList.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, columns)
         imageList.adapter = imageAdapter
+        // No cross-fade when a cell updates (its size or picture arrives): that fade was a visible flicker.
+        (imageList.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
         sortButton.setOnClickListener { anchor ->
             val popup = PopupMenu(this, anchor)
             ImageAdapter.Sort.entries.forEachIndexed { i, s -> popup.menu.add(0, i, i, s.label) }

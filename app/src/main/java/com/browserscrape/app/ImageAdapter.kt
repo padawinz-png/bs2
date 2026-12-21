@@ -89,7 +89,9 @@ class ImageAdapter(
         notifyDataSetChanged()
     }
     private val infos = HashMap<String, Info>()
-    private val thumbs = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    // An eighth of the app's memory (at least 32 MB), so a screenful of thumbnails is never evicted while it's
+    // on screen, which made them blank out and load again (flicker).
+    private val thumbs = object : LruCache<String, Bitmap>(maxOf(32L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val inFlight = HashSet<String>()
@@ -97,6 +99,14 @@ class ImageAdapter(
     private val main = Handler(Looper.getMainLooper())
     private val thumbPx = (140 * context.resources.displayMetrics.density).toInt()
     private val refreshRunnable = Runnable { refresh() }
+
+    init {
+        // Stable ids let the grid keep each cell (and its picture) in place when the list is refreshed.
+        setHasStableIds(true)
+    }
+
+    private val ids = HashMap<String, Long>()
+    override fun getItemId(position: Int): Long = ids.getOrPut(images[position].src) { ids.size.toLong() }
 
     /** The images currently shown, in display order. */
     val visible: List<Image> get() = images
@@ -307,7 +317,12 @@ class ImageAdapter(
 
         val info = infos[img.src]
         val bmp = thumbs.get(img.src)
-        h.thumb.setImageBitmap(bmp)
+        // Setting the same picture again is skipped, so a rebind doesn't redraw it.
+        if (h.shownSrc != img.src || h.shownBmp !== bmp) {
+            h.thumb.setImageBitmap(bmp)
+            h.shownSrc = img.src
+            h.shownBmp = bmp
+        }
         h.thumbLabel.text = when {
             bmp != null -> ""
             info?.error != null -> "No preview"
@@ -386,7 +401,13 @@ class ImageAdapter(
         } else {
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= thumbPx && bounds.outHeight / (sample * 2) >= thumbPx) sample *= 2
-            val thumb = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            // Scale down to thumbnail size so many more fit in the memory cache.
+            val thumb = decoded?.let { b ->
+                val scale = thumbPx.toFloat() / minOf(b.width, b.height)
+                if (scale >= 1f) b else Bitmap.createScaledBitmap(b, maxOf(1, (b.width * scale).toInt()), maxOf(1, (b.height * scale).toInt()), true)
+                    .also { if (it !== b) b.recycle() }
+            }
             Info(bounds.outWidth, bounds.outHeight, bytes.size, mime ?: bounds.outMimeType, null) to thumb
         }
     } catch (e: Exception) {
@@ -403,6 +424,8 @@ class ImageAdapter(
         val details: TextView = v.findViewById(R.id.details)
         val folder: TextView = v.findViewById(R.id.folder)
         val overlay: View = v.findViewById(R.id.sel_overlay)
+        var shownSrc: String? = null
+        var shownBmp: Bitmap? = null
 
     }
 
